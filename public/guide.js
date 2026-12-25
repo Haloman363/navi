@@ -326,6 +326,8 @@
 
   function pointFromEvent(ev, clamp) {
     var bounds = drawCanvas.getBoundingClientRect();
+    // A press can arrive before the resize observer has run.
+    if (bounds.width !== stageW || bounds.height !== stageH) resize();
     var px = ev.clientX - bounds.left;
     var py = ev.clientY - bounds.top;
 
@@ -549,7 +551,46 @@
     renderStrokes(performance.now());
   });
 
+  // Right-click opens the tools in a ring around the pointer.
+  var ring = document.getElementById('ring');
+  [['Ping', '[data-tool=ping]'], ['Circle', '[data-tool=circle]'], ['Arrow', '[data-tool=arrow]'],
+    ['Button', '#btn-keys'], ['Notes', '#btn-notes'], ['Pen', '[data-tool=pen]']].forEach(function (item) {
+    var target = document.querySelector(item[1]);
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    var icon = target.querySelector('svg') || document.getElementById('icon-' + item[0].toLowerCase()).content.firstElementChild;
+    b.append(icon.cloneNode(true), item[0]);
+    b.addEventListener('click', function () { ring.hidden = true; target.click(); });
+    ring.appendChild(b);
+  });
+  drawCanvas.addEventListener('contextmenu', function (ev) {
+    ev.preventDefault();
+    if (ev.pointerType && ev.pointerType !== 'mouse') return; // a long press is a ping, not a menu
+    var half = 160;
+    ring.style.left = Math.max(half, Math.min(window.innerWidth - half, ev.clientX)) + 'px';
+    ring.style.top = Math.max(half, Math.min(window.innerHeight - half, ev.clientY)) + 'px';
+    ring.hidden = false;
+    ring.querySelector('button').focus({ preventScroll: true });
+  });
+  document.addEventListener('pointerdown', function (ev) {
+    if (!ring.contains(ev.target)) ring.hidden = true;
+  });
+  ring.addEventListener('keydown', function (ev) {
+    var all = Array.from(ring.querySelectorAll('button'));
+    var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+    if (ev.key === 'Escape') ring.hidden = true;
+    if (!step) return;
+    ev.preventDefault();
+    all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus();
+  });
+
   // Hint sending
+  var btnHintTop = document.getElementById('btn-hint-top');
+  btnHintTop.addEventListener('click', function () {
+    if (conn) conn.send({ t: 'hintTop', on: btnHintTop.getAttribute('aria-pressed') !== 'true' });
+  });
+
   function sendHint(raw) {
     var text = Keys.tag(String(raw || '').trim().slice(0, 200), keysDevice.value);
     if (!text || paused || !conn) return false;
@@ -930,6 +971,7 @@
         if (isOver && !customStream) syncStreamInputs();
       }
       cardGame = typeof msg.card === 'string' ? msg.card : null;
+      btnHintTop.setAttribute('aria-pressed', msg.hintTop ? 'true' : 'false');
       serverNotes = (msg.notes && typeof msg.notes === 'object') ? msg.notes : {};
 
       if (paused) {

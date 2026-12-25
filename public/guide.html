@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Navi Guide</title>
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/guide.css">
   <link rel="stylesheet" href="/keys.css">
 </head>
@@ -11,11 +12,7 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <svg class="logo" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M18.2 8.1A7.3 7.3 0 1 0 19.1 13.7" fill="none" stroke="#fde047" stroke-width="1.8" stroke-linecap="round" />
-          <circle cx="12" cy="12" r="3.4" fill="#e0fbff" />
-          <circle cx="19.6" cy="4.9" r="1.4" fill="#67e8f9" />
-        </svg>
+        <img class="logo" src="/fairy.svg" width="34" height="34" alt="">
         <span class="brand-name">Navi</span>
       </div>
 
@@ -82,7 +79,7 @@
         <option value="ps">PlayStation controller</option>
         <option value="key">Keyboard and mouse</option>
       </select>
-      <p class="panel-note">Tap one to light it up on their screen. Type a hint first to send words with it.</p>
+      <p class="panel-note">Tap one to light it up on their screen. Type a hint first to send words with it. Put a word in *stars* to colour it.</p>
       <div id="keys-pick" class="keys-scroll"></div>
     </aside>
 
@@ -117,10 +114,13 @@
       </div>
     </aside>
 
+    <div id="ring" class="ring" role="menu" aria-label="Tools" hidden><img src="/fairy.svg" alt=""></div>
+
     <footer class="dock" aria-label="Guide controls">
       <form id="hint-form" class="hint-form">
         <label class="sr-only" for="hint-input">Hint for player</label>
-        <input id="hint-input" type="text" class="input hint-input" maxlength="200" placeholder="Hint… e.g. [R3] crouch" autocomplete="off">
+        <input id="hint-input" type="text" class="input hint-input" maxlength="200" placeholder="[X] strike the *crystal*" autocomplete="off">
+        <button id="btn-hint-top" type="button" class="btn-secondary hint-top" aria-pressed="false" title="Show hints at the top of their screen">Top</button>
         <button id="btn-send-hint" type="submit" class="btn-primary hint-send">Send</button>
       </form>
 
@@ -172,15 +172,17 @@
         </div>
 
         <div class="color-group" role="group" aria-label="Stroke color">
-          <button type="button" class="color-btn color-cyan" data-color="#67e8f9" aria-pressed="true" aria-label="Cyan color"><span class="swatch"></span></button>
-          <button type="button" class="color-btn color-yellow" data-color="#fde047" aria-pressed="false" aria-label="Yellow color"><span class="swatch"></span></button>
-          <button type="button" class="color-btn color-rose" data-color="#fb7185" aria-pressed="false" aria-label="Coral color"><span class="swatch"></span></button>
-          <button type="button" class="color-btn color-white" data-color="#ffffff" aria-pressed="false" aria-label="White color"><span class="swatch"></span></button>
+          <button type="button" class="color-btn color-gold" data-color="#ffd83d" aria-pressed="true" aria-label="Gold"><span class="swatch"></span></button>
+          <button type="button" class="color-btn color-blue" data-color="#5fd6ff" aria-pressed="false" aria-label="Blue"><span class="swatch"></span></button>
+          <button type="button" class="color-btn color-rose" data-color="#ff7a6b" aria-pressed="false" aria-label="Coral"><span class="swatch"></span></button>
+          <button type="button" class="color-btn color-white" data-color="#ffffff" aria-pressed="false" aria-label="White"><span class="swatch"></span></button>
         </div>
       </div>
     </footer>
   </div>
 
+  <template id="icon-button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 6c0 5-3 6-5 3H7c-2 3-5 2-5-3a5 5 0 0 1 5-6zM8 10v4M6 12h4M16 12h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></template>
+  <template id="icon-notes"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4c-3 0-3 4 0 4h2v12h11c3 0 3-4 0-4V4zM12 8h4M12 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></template>
   <script src="/navi.js"></script>
   <script src="/keys.js"></script>
   <script src="/guide.js"></script>

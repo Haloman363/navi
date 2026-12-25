@@ -4,7 +4,6 @@
   var canvas = document.getElementById('canvas');
   var ctx = canvas.getContext('2d');
   var hintEl = document.getElementById('hint');
-  var keysEl = document.getElementById('keys');
   var cardEl = document.getElementById('card');
   var cardTitleEl = document.getElementById('card-title');
   var cardListEl = document.getElementById('card-list');
@@ -21,6 +20,7 @@
   var viewW = 1;
   var viewH = 1;
   var conn = null;
+  var fairy = Navi.fairy(document.body);
 
   function resize() {
     var dpr = window.devicePixelRatio || 1;
@@ -41,6 +41,23 @@
     if (on !== lastVisible) {
       lastVisible = on;
       if (conn) conn.send({ t: 'visible', on: on });
+    }
+  }
+
+  // The fairy goes to the newest mark, else to the corner of the hint box.
+  function moveFairy() {
+    var newest = null;
+    strokes.forEach(function (entry) {
+      if (!newest || entry.updatedAt >= newest.updatedAt) newest = entry;
+    });
+    if (newest) {
+      var spot = Navi.perch(newest.stroke, { x: 0, y: 0, w: viewW, h: viewH });
+      fairy.go(spot[0], spot[1]);
+    } else if (hasHint) {
+      var box = hintEl.getBoundingClientRect();
+      fairy.go(box.left + 6, box.top + 2);
+    } else {
+      fairy.hide();
     }
   }
 
@@ -73,6 +90,7 @@
     for (var i = 0; i < expired.length; i++) {
       strokes.delete(expired[i]);
     }
+    if (expired.length) moveFairy();
     syncVisible();
     return needsMore;
   }
@@ -104,22 +122,9 @@
     hasHint = false;
     hintEl.hidden = true;
     hintEl.classList.remove('fading');
-    showKeys(null);
-    while (hintEl.firstChild) hintEl.removeChild(hintEl.firstChild);
+    hintEl.replaceChildren();
+    moveFairy();
     syncVisible();
-  }
-
-  function showKeys(spec) {
-    keysEl.replaceChildren();
-    keysEl.hidden = !spec;
-    if (!spec) return;
-    keysEl.appendChild(Keys.svg(spec));
-    var where = Keys.caption(spec);
-    if (where) {
-      var p = document.createElement('p');
-      p.textContent = where;
-      keysEl.appendChild(p);
-    }
   }
 
   function showHint(text) {
@@ -127,11 +132,11 @@
     if (hintTimer !== null) clearTimeout(hintTimer);
     if (hintFadeTimer !== null) clearTimeout(hintFadeTimer);
 
-    Navi.fillKeycaps(hintEl, text);
-    showKeys(Keys.parse(text));
+    Keys.dialog(hintEl, text);
     hintEl.classList.remove('fading');
     hintEl.hidden = false;
     hasHint = true;
+    moveFairy();
     syncVisible();
 
     hintFadeTimer = setTimeout(function () {
@@ -208,6 +213,7 @@
     onState: function (msg) {
       var wasPaused = paused;
       paused = Boolean(msg.paused);
+      document.body.classList.toggle('hint-top', Boolean(msg.hintTop));
       notes = (msg.notes && typeof msg.notes === 'object') ? msg.notes : {};
       cardGame = typeof msg.card === 'string' ? msg.card : null;
       if (paused) {
@@ -223,10 +229,12 @@
     onStroke: function (msg) {
       if (paused || !msg.id) return;
       strokes.set(msg.id, { stroke: msg, updatedAt: performance.now() });
+      moveFairy();
       kickDraw();
     },
     onRemove: function (id) {
       if (strokes.delete(id)) {
+        moveFairy();
         kickDraw();
       }
     },
@@ -234,6 +242,7 @@
       strokes.clear();
       stopRaf();
       ctx.clearRect(0, 0, viewW, viewH);
+      moveFairy();
       syncVisible();
     },
     onSay: function (msg) {

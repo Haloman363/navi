@@ -12,7 +12,6 @@ const {
   dialog,
   globalShortcut,
   Menu,
-  nativeImage,
   screen,
   Tray,
 } = require('electron');
@@ -69,47 +68,6 @@ function getLanIpv4Addresses() {
     }
   }
   return addrs;
-}
-
-function createOrbIcon() {
-  const size = 32;
-  const buf = Buffer.alloc(size * size * 4);
-  const half = (size - 1) / 2;
-  const isBE = os.endianness() === 'BE';
-
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const dx = (x - half) / half;
-      const dy = (y - half) / half;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > 1) continue;
-
-      const core = Math.max(0, 1 - dist / 0.55);
-      const glow = Math.pow(Math.max(0, 1 - dist), 1.8);
-      const alpha = Math.min(1, core * 0.95 + glow * 0.65);
-
-      const r = Math.round(90 * glow + 240 * core * core);
-      const g = Math.round(215 * glow + 252 * core);
-      const b = Math.round(255 * glow + 255 * core);
-      const a = Math.round(Math.min(255, alpha * 255));
-
-      const i = (y * size + x) * 4;
-      if (isBE) {
-        buf[i] = a;
-        buf[i + 1] = Math.min(255, r);
-        buf[i + 2] = Math.min(255, g);
-        buf[i + 3] = Math.min(255, b);
-      } else {
-        // Premultiplied BGRA for Skia N32 on little-endian platforms.
-        buf[i] = Math.min(255, Math.round(b * alpha));
-        buf[i + 1] = Math.min(255, Math.round(g * alpha));
-        buf[i + 2] = Math.min(255, Math.round(r * alpha));
-        buf[i + 3] = a;
-      }
-    }
-  }
-
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
 }
 
 function isGamescope() {
@@ -268,12 +226,12 @@ function runGuideMode() {
 <meta charset="utf-8">
 <title>Navi Guide</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #141820; color: #e8eef6; }
+  body { font-family: 'Alegreya Sans', 'Trebuchet MS', system-ui, sans-serif; margin: 0; padding: 20px; background: #123a2c; color: #fdf6d8; }
   h1 { font-size: 16px; margin: 0 0 8px; }
-  p { font-size: 13px; color: #b7c2d0; margin: 0 0 12px; }
+  p { font-size: 13px; color: #c9d6b8; margin: 0 0 12px; }
   p.err { color: #ff8a8a; }
-  input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid #354155; background: #0d1016; color: #e8eef6; font-size: 13px; }
-  button { margin-top: 10px; padding: 8px 14px; border: 0; border-radius: 6px; background: #3b82f6; color: #fff; font-size: 13px; cursor: pointer; }
+  input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid #e9c75a; background: #081f19; color: #fdf6d8; font-size: 13px; }
+  button { margin-top: 10px; padding: 8px 14px; border: 0; border-radius: 6px; background: #e9c75a; color: #0b2a22; font-size: 13px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -447,14 +405,14 @@ function runHostMode() {
 <meta charset="utf-8">
 <title>Pair a device</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 18px; background: #141820; color: #e8eef6; }
+  body { font-family: 'Alegreya Sans', 'Trebuchet MS', system-ui, sans-serif; margin: 0; padding: 18px; background: #123a2c; color: #fdf6d8; }
   h1 { font-size: 16px; margin: 0 0 6px; }
-  p { font-size: 13px; color: #b7c2d0; margin: 0 0 14px; }
-  .card { background: #1d2330; border-radius: 10px; padding: 14px; margin-bottom: 12px; text-align: center; }
+  p { font-size: 13px; color: #c9d6b8; margin: 0 0 14px; }
+  .card { background: #0b2a22; border-radius: 10px; padding: 14px; margin-bottom: 12px; text-align: center; }
   img { background: #fff; border-radius: 6px; display: block; margin: 0 auto 10px; }
   .row { display: flex; gap: 6px; }
-  input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid #354155; background: #0d1016; color: #e8eef6; font-size: 12px; font-family: monospace; }
-  .btn { padding: 6px 12px; border-radius: 6px; background: #3b82f6; color: #fff; text-decoration: none; font-size: 12px; line-height: 1.5; }
+  input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid #e9c75a; background: #081f19; color: #fdf6d8; font-size: 12px; font-family: monospace; }
+  .btn { padding: 6px 12px; border-radius: 6px; background: #e9c75a; color: #0b2a22; text-decoration: none; font-size: 12px; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -617,7 +575,7 @@ function runHostMode() {
     registerShortcuts();
 
     try {
-      tray = new Tray(createOrbIcon());
+      tray = new Tray(path.join(__dirname, '..', 'public', 'tray.png'));
       tray.on('click', () => openPairWindow());
       updateTrayMenu();
     } catch (err) {

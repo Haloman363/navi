@@ -4,20 +4,20 @@
 
 # Navi
 
-**Point at things on someone else's game while you watch over Moonlight.**
+**Every hero needs a guide.** Watch a friend play over Moonlight, and point the way on their screen.
 
 [![Build](https://github.com/Haloman363/navi/actions/workflows/build.yml/badge.svg)](https://github.com/Haloman363/navi/actions/workflows/build.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-0f2a2b)](LICENSE)
-![Windows and Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux-0f2a2b)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-123a2c)](LICENSE)
+![Windows and Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux-123a2c)
 
 [Website and live demo](https://haloman363.github.io/navi/) · [Download](https://github.com/Haloman363/navi/releases) · [Report a problem](https://github.com/Haloman363/navi/issues)
 
-<img src="assets/banner.png" alt="A platform game with a lever circled in yellow, a controller with the X button lit, and the hint: X, pull the lever.">
+<img src="assets/banner.png" alt="A forest temple scene. A fairy hovers by a glowing crystal with four gold arrows around it. The hint box says: X, strike the crystal to open the door, and shows the X button lit on a controller.">
 
 </div>
 
-Navi is for the person on the sofa, or in the other room, helping someone newer to games. Circle what you
-mean and it appears on their screen. It runs beside [Moonlight](https://moonlight-stream.org) and
+Navi is for the person on the sofa, or in the other room, helping someone newer to games. Mark what you
+mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight](https://moonlight-stream.org) and
 [Sunshine](https://github.com/LizardByte/Sunshine) and changes neither.
 
 > [!NOTE]
@@ -25,8 +25,10 @@ mean and it appears on their screen. It runs beside [Moonlight](https://moonligh
 
 ## What it does
 
-- **Ping and draw.** Tap to ping; drag for a pen line, circle or arrow. Marks fade unless pinned.
-- **Show the button.** Put `[R3]` or `[Shift]` in a hint, and a controller or keyboard lights it up on their screen.
+- **Ping and draw.** Tap to lock on to a spot; drag for a pen line, circle or arrow. Marks fade unless pinned.
+  On a PC, right-click for a ring of tools around your pointer.
+- **Show the button.** Put `[R3]` or `[Shift]` in a hint, and a controller or keyboard lights it up on their screen
+  and says where it is. Put a word in `*stars*` to colour it.
 - **Keep notes.** Save the controls each game never explains. Show the list, or send one line at the right moment.
 - **Leave the player in charge.** They can ask for help or pause Navi with a shortcut. Pausing also stops
   sharing their screen.
@@ -84,4 +86,5 @@ There is no build step and no framework: Electron, plain JavaScript, `ws` and `q
 
 ## Licence
 
-[MIT](LICENSE). A hobby project, not affiliated with Nintendo, Moonlight or Sunshine.
+[MIT](LICENSE). The bundled fonts, Almendra and Alegreya Sans, use the SIL Open Font License; see `public/fonts/`.
+All artwork is original. A hobby project, not affiliated with Nintendo, Moonlight or Sunshine.

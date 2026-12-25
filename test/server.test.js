@@ -445,3 +445,16 @@ test('a port already in use rejects instead of crashing', async () => {
   );
   await first.close();
 });
+
+test('hint box position is shared through state', async () => {
+  const s = await createServer({ token: 'a'.repeat(32), port: 0, host: '127.0.0.1' });
+  const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`);
+  const seen = new Promise((resolve) => ws.on('message', (d) => { if (JSON.parse(d).hintTop) resolve(true); }));
+  await new Promise((r) => ws.on('open', r));
+  ws.send(JSON.stringify({ t: 'hello', token: 'a'.repeat(32), role: 'guide' }));
+  ws.send(JSON.stringify({ t: 'hintTop', on: 'yes' }));
+  ws.send(JSON.stringify({ t: 'hintTop', on: true }));
+  assert.equal(await seen, true);
+  ws.close();
+  await s.close();
+});

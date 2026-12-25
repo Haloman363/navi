@@ -1,0 +1,44 @@
+/* The look shared by the player's screen, the guide page and the website */
+@font-face { font-family: Almendra; font-weight: 700; src: url(fonts/almendra-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url(fonts/alegreya-sans-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 800; src: url(fonts/alegreya-sans-latin-800-normal.woff2) format("woff2"); }
+
+/* The body font defaults to old-style digits, and every font shorthand would bring them back. */
+* { font-variant-numeric: lining-nums !important; }
+
+:root {
+  --forest: #123a2c;
+  --deep: #0b2a22;
+  --gold: #e9c75a;
+  --cream: #fdf6d8;
+  --light: #7fe0ff;
+  --title: Almendra, Georgia, serif;
+  --body: "Alegreya Sans", system-ui, sans-serif;
+}
+
+.frame { border: 26px solid transparent; border-image: url(frame.svg) 46 fill / 26px; color: var(--cream); }
+
+/* Hint box. --u is one unit of text size, so it scales with the screen it is on. */
+.dialog { display: flex; align-items: center; gap: calc(var(--u) * 1.2); font-family: var(--body); font-variant-numeric: lining-nums; font-size: var(--u); }
+.dialog .words { flex: 1 1 auto; min-width: 0; margin: 0; font: 700 1.5em/1.2 var(--title); overflow-wrap: anywhere; }
+.dialog .where { display: block; margin-top: .35em; font: 500 .72em/1.25 var(--body); }
+.dialog .keys { flex: none; width: calc(var(--u) * 7.6); }
+.dialog .keys-key { width: calc(var(--u) * 17); }
+.words em { font-style: normal; color: var(--light); }
+
+.keycap { display: inline-block; min-width: 1.7em; box-sizing: border-box; padding: .12em .5em; margin: 0 .12em; border-radius: 99px; background: #5fd6ff; color: #0b2a22; font: 800 .8em/1.35 var(--body); text-align: center; white-space: nowrap; }
+
+/* The fairy. Its sparks chase the same spot a little later, which makes the trail. */
+.fairy { position: absolute; inset: 0; overflow: hidden; pointer-events: none; --size: 84px; transition: opacity .3s; }
+.fairy.gone { opacity: 0; }
+.fairy > * { position: absolute; left: 0; top: 0; translate: var(--x) var(--y); transition: translate .7s cubic-bezier(.3, .1, .2, 1); }
+.fairy > img { width: var(--size); height: var(--size); margin: calc(var(--size) * -.53) 0 0 calc(var(--size) * -.5); animation: fairy-bob 1.6s ease-in-out infinite alternate; }
+.fairy > i { width: 9px; height: 9px; margin: -4px; border-radius: 50%; background: #bff1ff; }
+.fairy > i:nth-of-type(1) { transition-delay: .06s; }
+.fairy > i:nth-of-type(2) { transition-delay: .12s; scale: .85; }
+.fairy > i:nth-of-type(3) { transition-delay: .18s; scale: .7; }
+.fairy > i:nth-of-type(4) { transition-delay: .24s; scale: .55; }
+.fairy > i:nth-of-type(5) { transition-delay: .3s; scale: .4; }
+.fairy.still > * { transition: none; }
+@keyframes fairy-bob { from { transform: translateY(-4px); } to { transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .fairy > * { transition: none; animation: none !important; } }

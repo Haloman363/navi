@@ -16,6 +16,8 @@
 
   // Where it is, in words, for people who do not know the names yet.
   var WHERE = {
+    a: 'Bottom one of the four on the right', b: 'Right one of the four on the right',
+    x: 'Left one of the four on the right', y: 'Top one of the four on the right',
     lb: 'Top left edge, left index finger', rb: 'Top right edge, right index finger',
     lt: 'Left trigger, underneath', rt: 'Right trigger, underneath',
     l3: 'Push the left stick in until it clicks', r3: 'Push the right stick in until it clicks',
@@ -192,7 +194,24 @@
     return spec.device === 'pad' && spec.lit.length === 1 ? WHERE[spec.lit[0]] || '' : '';
   }
 
-  var Keys = { TOKEN: TOKEN, parse: parse, tag: tag, svg: svg, caption: caption };
+  // The hint box: words, where the button is, and its picture.
+  function dialog(box, text) {
+    var spec = parse(text);
+    var words = document.createElement('p');
+    words.className = 'words';
+    root.Navi.fillKeycaps(words, text);
+    box.replaceChildren(words);
+    if (!spec) return;
+    if (caption(spec)) {
+      var where = document.createElement('span');
+      where.className = 'where';
+      where.textContent = caption(spec);
+      words.appendChild(where);
+    }
+    box.appendChild(svg(spec));
+  }
+
+  var Keys = { TOKEN: TOKEN, parse: parse, tag: tag, svg: svg, caption: caption, dialog: dialog };
   root.Keys = Keys;
   if (typeof module !== 'undefined' && module.exports) module.exports = Keys;
 })(globalThis);

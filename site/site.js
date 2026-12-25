@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var screen = document.getElementById('screen'), canvas = document.getElementById('ink'), ctx = canvas.getContext('2d');
-  var hint = document.getElementById('demo-hint'), keys = document.getElementById('demo-keys');
+  var hint = document.getElementById('demo-hint'), fairy = Navi.fairy(screen);
   var strokes = [], raf = 0, hintTimer = 0, active = null, w = 1, h = 1;
 
   new ResizeObserver(function () {
@@ -17,30 +17,33 @@
     raf = 0;
     var now = performance.now();
     ctx.clearRect(0, 0, w, h);
+    var before = strokes.length;
     strokes = strokes.filter(function (s) { return Navi.draw(ctx, s, { x: 0, y: 0, w: w, h: h }, Math.max(0, now - s.at)); });
+    if (strokes.length !== before) follow();
     if (strokes.length && !raf) raf = requestAnimationFrame(paint);
   }
-  function add(s) { s.at = performance.now(); if (strokes.indexOf(s) < 0) strokes.push(s); if (!raf) raf = requestAnimationFrame(paint); }
+  function add(s) { s.at = performance.now(); if (strokes.indexOf(s) < 0) strokes.push(s); follow(); if (!raf) raf = requestAnimationFrame(paint); }
+
+  function follow() {
+    var s = strokes[strokes.length - 1];
+    if (s) { var p = Navi.perch(s, { x: 0, y: 0, w: w, h: h }); fairy.go(p[0], p[1]); }
+    else if (!hint.hidden) fairy.go(hint.offsetLeft - hint.offsetWidth / 2 + 6, hint.offsetTop + 2);
+    else fairy.hide();
+  }
 
   function say(text) {
     clearTimeout(hintTimer);
-    Navi.fillKeycaps(hint, text);
     hint.hidden = false;
-    var spec = Keys.parse(text);
-    keys.replaceChildren();
-    keys.hidden = !spec;
-    if (spec) {
-      keys.appendChild(Keys.svg(spec));
-      if (Keys.caption(spec)) { var p = document.createElement('p'); p.textContent = Keys.caption(spec); keys.appendChild(p); }
-    }
-    hintTimer = setTimeout(function () { hint.hidden = keys.hidden = true; }, Navi.HINT_LIFE);
+    Keys.dialog(hint, text);
+    follow();
+    hintTimer = setTimeout(function () { hint.hidden = true; follow(); }, Navi.HINT_LIFE);
   }
 
   function play(button) {
-    if (button.dataset.circle) {
-      var c = button.dataset.circle.split(',').map(Number);
-      add({ kind: 'circle', color: '#fde047', points: [[c[0], c[1]], [c[0] + c[2], c[1]]] });
-    }
+    strokes = [];
+    var c = (button.dataset.circle || button.dataset.ping || '').split(',').map(Number);
+    if (button.dataset.circle) add({ kind: 'circle', color: '#ffd83d', points: [[c[0], c[1]], [c[0] + c[2], c[1]]] });
+    if (button.dataset.ping) add({ kind: 'ping', color: '#ffd83d', points: [c] });
     say(button.dataset.say);
   }
   var buttons = document.querySelectorAll('.try button');
@@ -52,7 +55,7 @@
   }
   canvas.addEventListener('pointerdown', function (ev) {
     canvas.setPointerCapture(ev.pointerId);
-    active = { kind: 'ping', color: '#67e8f9', points: [at(ev)] };
+    active = { kind: 'ping', color: '#ffd83d', points: [at(ev)] };
     add(active);
   });
   canvas.addEventListener('pointermove', function (ev) {
@@ -65,5 +68,9 @@
   });
   ['pointerup', 'pointercancel'].forEach(function (t) { canvas.addEventListener(t, function () { active = null; }); });
 
-  play(buttons[0]);
+  // Start the demo when it first comes into view.
+  var seen = new IntersectionObserver(function (e) {
+    if (e[0].isIntersecting) { seen.disconnect(); play(buttons[0]); }
+  }, { threshold: 0.5 });
+  seen.observe(screen);
 })();

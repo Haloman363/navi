@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Navi Overlay</title>
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/overlay.css">
   <link rel="stylesheet" href="/keys.css">
 </head>
 <body>
   <canvas id="canvas" aria-hidden="true"></canvas>
-  <div id="hint" class="hint" role="status" aria-live="polite" hidden></div>
-  <div id="keys" class="keys-panel" hidden></div>
-  <aside id="card" class="card" aria-label="Control notes" hidden>
+  <div id="hint" class="hint dialog frame" role="status" aria-live="polite" hidden></div>
+  <aside id="card" class="card frame" aria-label="Control notes" hidden>
     <h2 id="card-title" class="card-title"></h2>
     <ul id="card-list" class="card-list"></ul>
   </aside>

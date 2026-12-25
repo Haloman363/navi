@@ -6,7 +6,7 @@
   var HINT_LIFE = 8000;
   var MAX_PEN_POINTS = 500;
   var TOKEN_KEY = 'navi.token';
-  var COLORS = ['#67e8f9', '#fde047', '#fb7185', '#ffffff'];
+  var COLORS = ['#ffd83d', '#5fd6ff', '#ff7a6b', '#ffffff'];
   var HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
   function fit(outerW, outerH, innerW, innerH) {
@@ -158,82 +158,73 @@
     ctx.fill();
   }
 
+  // Four arrowheads close in on the spot, then breathe.
   function drawPing(ctx, x, y, color, base, age, still) {
-    var orbR = Math.max(7, Math.min(16, base * 2.1));
-
-    if (still) {
-      strokePair(ctx, function () {
-        ctx.arc(x, y, orbR * 2.2, 0, Math.PI * 2);
-      }, color, Math.max(2, base * 0.65));
-    } else {
-      for (var i = 0; i < 2; i++) {
-        var phase = ((age / 1150) + i * 0.5) % 1;
-        var ringR = orbR * (0.9 + phase * 4.4);
-        var ringAlpha = (1 - phase) * (1 - phase * 0.45);
-        ctx.save();
-        ctx.globalAlpha *= ringAlpha;
-        ctx.shadowBlur = 0;
-        ctx.shadowColor = 'transparent';
-        ctx.strokeStyle = 'rgba(6, 12, 22, 0.65)';
-        ctx.lineWidth = Math.max(3, base * 1.35);
-        ctx.beginPath();
-        ctx.arc(x, y, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.shadowColor = color;
-        ctx.shadowBlur = base * 2.8;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(2, base * 0.65);
-        ctx.beginPath();
-        ctx.arc(x, y, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    var pulse = still ? 1 : 1 + 0.14 * Math.sin(age / 140);
-    var r = orbR * pulse;
-
-    // Subtle dark halo behind the orb for contrast over bright backgrounds.
-    ctx.shadowBlur = 0;
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = 'rgba(6, 12, 22, 0.55)';
-    ctx.beginPath();
-    ctx.arc(x, y, r * 1.28, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Soft glowing aura.
-    var grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r * 2.1);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.28, color);
-    grad.addColorStop(0.62, 'rgba(224, 242, 254, 0.25)');
-    grad.addColorStop(1, 'rgba(224, 242, 254, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp luminous core.
+    var k = still ? 1 : Math.min(1, age / 380);
+    var ease = 1 - Math.pow(1 - k, 3);
+    var size = base * 3.4;
+    var dist = size * (2.3 + (1 - ease) * 4 + (still ? 0 : 0.18 * Math.sin(age / 170)));
+    ctx.translate(x, y);
+    ctx.rotate(Math.PI / 4 + (1 - ease) * Math.PI / 2);
     ctx.shadowColor = color;
-    ctx.shadowBlur = r * 2.2;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(x, y, r * 0.58, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Delicate rotating sparkle points (original geometric accent).
-    var rot = still ? Math.PI / 4 : age / 700;
-    var sparkR = r * 1.55;
-    ctx.shadowBlur = base * 1.8;
-    ctx.fillStyle = '#ffffff';
-    for (var s = 0; s < 4; s++) {
-      var a = rot + s * (Math.PI / 2);
-      var sx = x + Math.cos(a) * sparkR;
-      var sy = y + Math.sin(a) * sparkR;
+    for (var i = 0; i < 4; i++) {
       ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(1.6, base * 0.36), 0, Math.PI * 2);
+      ctx.moveTo(0, -dist);
+      ctx.lineTo(-size * 0.62, -dist - size);
+      ctx.lineTo(size * 0.62, -dist - size);
+      ctx.closePath();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(6, 22, 16, 0.9)';
+      ctx.lineWidth = base * 1.3;
+      ctx.stroke();
+      ctx.shadowBlur = base * 2;
+      ctx.fillStyle = color;
       ctx.fill();
+      ctx.rotate(Math.PI / 2);
     }
+  }
+
+  // Where the fairy hovers for a stroke: just off its top left.
+  function perch(stroke, rect) {
+    var pts = stroke.points;
+    var first = pts[0], last = pts[pts.length - 1];
+    var px = function (p) { return [rect.x + p[0] * rect.w, rect.y + p[1] * rect.h]; };
+    var at = px(stroke.kind === 'circle' ? first : last);
+    var gap = Math.max(34, rect.w * 0.056);
+    if (stroke.kind === 'circle') {
+      var edge = px(last);
+      gap = Math.hypot(edge[0] - at[0], edge[1] - at[1]) * 0.71 + gap * 0.5;
+    }
+    return [Math.max(rect.x + 30, at[0] - gap), Math.max(rect.y + 34, at[1] - gap)];
+  }
+
+  function fairy(parent) {
+    var box = document.createElement('div');
+    box.className = 'fairy gone';
+    box.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < 5; i++) box.appendChild(document.createElement('i'));
+    var img = document.createElement('img');
+    img.src = 'fairy.svg';
+    img.alt = '';
+    box.appendChild(img);
+    parent.appendChild(box);
+    function set(x, y) {
+      box.style.setProperty('--x', x + 'px');
+      box.style.setProperty('--y', y + 'px');
+    }
+    return {
+      go: function (x, y) {
+        if (box.classList.contains('gone')) {
+          // Fly in from the bottom rather than appearing on the spot.
+          box.classList.add('still');
+          set(box.clientWidth / 2, box.clientHeight + 60);
+          void box.offsetWidth;
+          box.classList.remove('still', 'gone');
+        }
+        set(x, y);
+      },
+      hide: function () { box.classList.add('gone'); }
+    };
   }
 
   function draw(ctx, stroke, rect, age) {
@@ -316,30 +307,21 @@
     return true;
   }
 
+  // Shows [R3] as a keycap and *crystal* in colour. Text only, never HTML.
   function fillKeycaps(el, text) {
-    while (el.firstChild) el.removeChild(el.firstChild);
-    var src = String(text == null ? '' : text);
-    var re = /\[([^\[\]]{1,24})\]/g;
-    var pos = 0;
-    var match;
-    while ((match = re.exec(src)) !== null) {
-      if (match.index > pos) {
-        el.appendChild(document.createTextNode(src.slice(pos, match.index)));
+    el.replaceChildren();
+    String(text == null ? '' : text).split(/(\[[^\[\]]{1,24}\]|\*[^*]{1,60}\*)/).forEach(function (part, i) {
+      var word = part.slice(1, -1);
+      if (i % 2 && part[0] === '[') word = word.replace(/^(pad|ps|key):/i, ''); // device marks are for keys.js
+      if (!(i % 2) || !word.trim()) {
+        if (part) el.appendChild(document.createTextNode(part));
+        return;
       }
-      var label = match[1].replace(/^(pad|ps|key):/i, '').trim(); // device marks are for keys.js
-      if (label) {
-        var kbd = document.createElement('kbd');
-        kbd.className = 'keycap';
-        kbd.textContent = label;
-        el.appendChild(kbd);
-      } else {
-        el.appendChild(document.createTextNode(match[0]));
-      }
-      pos = match.index + match[0].length;
-    }
-    if (pos < src.length) {
-      el.appendChild(document.createTextNode(src.slice(pos)));
-    }
+      var node = document.createElement(part[0] === '[' ? 'kbd' : 'em');
+      if (part[0] === '[') node.className = 'keycap';
+      node.textContent = word.trim();
+      el.appendChild(node);
+    });
   }
 
   function readToken() {
@@ -505,6 +487,8 @@
     alphaFor: alphaFor,
     reducedMotion: reducedMotion,
     draw: draw,
+    perch: perch,
+    fairy: fairy,
     fillKeycaps: fillKeycaps,
     connect: connect
   };

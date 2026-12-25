@@ -3,62 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Navi: point at things on someone else's game</title>
+  <title>Navi: every hero needs a guide</title>
   <meta name="description" content="Guide a friend or partner through a game while you watch over Moonlight. Ping it, circle it, or light up the right button on their screen.">
   <meta property="og:title" content="Navi">
-  <meta property="og:description" content="Point at things on someone else's game while you watch over Moonlight.">
+  <meta property="og:description" content="Point the way on a friend's game while you watch over Moonlight.">
   <meta property="og:image" content="https://haloman363.github.io/navi/banner.png">
   <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="keys.css">
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <header>
-    <a class="brand" href="#top"><img src="icon.svg" width="36" height="36" alt="">Navi</a>
-    <nav><a href="#setup">Set up</a><a href="#questions">Questions</a><a href="https://github.com/Haloman363/navi">GitHub</a></nav>
-  </header>
+  <div class="hero" id="top">
+    <header>
+      <a class="brand" href="#top"><img src="fairy.svg" width="46" height="46" alt="">Navi</a>
+      <nav><a href="#setup">Set up</a><a href="#questions">Questions</a><a href="https://github.com/Haloman363/navi">GitHub</a></nav>
+    </header>
+    <div class="title">
+      <img src="fairy.svg" width="190" height="190" alt="">
+      <h1>Every hero needs a guide</h1>
+      <p>Navi is the light by their shoulder. Watch a friend play over Moonlight, and point the way on their screen.</p>
+      <a class="button" href="https://github.com/Haloman363/navi/releases">Download</a>
+      <p class="small">Free and open source. Early preview for Windows and Linux.</p>
+    </div>
+  </div>
 
-  <main id="top">
-    <section class="hero">
-      <h1>“No, the <em>other</em> lever.”</h1>
-      <div>
-        <p>Navi lets you point at things on someone else’s game. Watch over Moonlight, circle what you mean, and it appears on their screen. If they don’t know which button is R3, show them.</p>
-        <p class="actions"><a class="button" href="https://github.com/Haloman363/navi/releases">Download</a><a href="https://github.com/Haloman363/navi">View the source</a></p>
-        <p class="small">Free and open source. Early preview for Windows and Linux.</p>
-      </div>
-    </section>
-
-    <section class="demo" aria-label="Demo">
-      <div class="screen" id="screen">
-        <img src="scene.svg" alt="A made-up platform game: a player stands by a closed gate, with a lever beside a waterfall across the water.">
-        <canvas id="ink" aria-hidden="true"></canvas>
-        <div id="demo-keys" class="demo-keys" hidden></div>
-        <p id="demo-hint" class="demo-hint" role="status" hidden></p>
-      </div>
+  <main>
+    <section class="demo" aria-labelledby="try">
+      <h2 id="try">Try it: guide the traveller</h2>
+      <p>Draw anywhere on the game, or send one of these. It’s Navi’s own drawing code.</p>
       <div class="try">
-        <strong>Try it: draw on the game, or send</strong>
-        <button type="button" data-say="[pad:X] Pull the lever" data-circle="0.866,0.655,0.045">Pull the lever</button>
-        <button type="button" data-say="[pad:R3] Crouch">R3 on a controller</button>
-        <button type="button" data-say="[ps:Triangle] Climb">Triangle on PlayStation</button>
-        <button type="button" data-say="Hold [Shift] and [W] to run">Shift + W on a keyboard</button>
+        <button type="button" data-say="[pad:X] Strike the *crystal* to open the door" data-ping="0.8656,0.5056">Strike the crystal</button>
+        <button type="button" data-say="[pad:R3] Crouch by the *steps*" data-circle="0.19,0.74,0.07">Crouch with R3</button>
+        <button type="button" data-say="Hold [Shift] and [W] to run">Run with a keyboard</button>
+        <button type="button" data-say="[ps:Triangle] Climb the *vines*" data-ping="0.79,0.36">Climb with Triangle</button>
+      </div>
+      <div class="screen" id="screen">
+        <img src="scene.svg" alt="A made-up game: a hooded traveller stands before a sealed temple door, with a glowing crystal among ruins to the right.">
+        <canvas id="ink" aria-hidden="true"></canvas>
+        <div id="demo-hint" class="dialog frame" role="status" hidden></div>
       </div>
     </section>
 
     <section class="points">
-      <div><h2>Point, don’t describe</h2><p>Tap for a ping, or drag to draw. Marks fade by themselves after five seconds, unless you pin them.</p></div>
-      <div><h2>Say which button</h2><p>Write <kbd>[R3]</kbd> in a hint and a controller appears with that button lit. Keyboards work too.</p></div>
-      <div><h2>Keep what you learn</h2><p>Save the controls each game never explains. Show the list on their screen, or send one line when it matters.</p></div>
-      <div><h2>The player decides</h2><p>One shortcut asks for help. Another pauses Navi, which stops the drawing and stops sharing their screen.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M12 9.500L9.500 5h5zM12 14.500L9.500 19h5zM9.500 12L5 9.500v5zM14.500 12L19 9.500v5z"/></svg></span><h2>Point to it</h2><p>Ping a crystal, circle a lever or send an arrow. The fairy flies there. Marks fade after five seconds unless you pin them.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 5 6c0 5-3 6-5 3H7c-2 3-5 2-5-3a5 5 0 0 1 5-6zM8 10v4M6 12h4M16 12h.01"/></svg></span><h2>Show the button</h2><p>Write [R3] in a hint and a controller lights it up on their screen, and says where it is. Keyboards work too.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M6 4c-3 0-3 4 0 4h2v12h11c3 0 3-4 0-4V4zM12 8h4M12 12h4"/></svg></span><h2>Keep a quest log</h2><p>Save the controls each game never explains. Show the list, or send one line when it matters.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/></svg></span><h2>The player decides</h2><p>One shortcut asks for help. Another pauses Navi, which stops the drawing and stops sharing their screen.</p></div>
     </section>
 
-    <section id="setup" class="setup">
+    <section id="setup" class="setup"><div class="frame">
       <h2>Set up in three steps</h2>
       <ol>
         <li><strong>Start Navi on the player’s PC.</strong> It’s the one that runs Sunshine. A QR code appears.</li>
         <li><strong>Scan it with your phone or tablet.</strong> You see their screen and can draw on it. To draw over Moonlight on a PC instead, start Navi there with the same link.</li>
         <li><strong>Set the game to borderless or windowed.</strong> Nothing can draw over exclusive fullscreen.</li>
       </ol>
-      <p>Moonlight and Sunshine stay exactly as they are, so you keep updating them as usual.</p>
+      <p>Moonlight and Sunshine stay exactly as they are, so you keep updating them as usual.</p></div>
     </section>
 
     <section id="questions" class="questions">

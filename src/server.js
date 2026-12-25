@@ -25,6 +25,7 @@ const MIME_TYPES = Object.freeze({
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 });
 
 const HTML_CSP =
@@ -236,6 +237,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
 
   let paused = false;
   let card = null;
+  let hintTop = false;
   let visible = false;
   let screenSize =
     screen && typeof screen.w === 'number' && typeof screen.h === 'number' && screen.w > 0 && screen.h > 0
@@ -278,6 +280,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
       t: 'state',
       paused,
       card,
+      hintTop,
       notes,
       screen: screenSize,
       guides: guideCount(),
@@ -469,6 +472,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
             t: 'state',
             paused,
             card,
+            hintTop,
             notes,
             screen: screenSize,
             guides: guideCount(),
@@ -517,6 +521,13 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
               card = msg.game;
               broadcastState();
             }
+          }
+          break;
+        }
+        case 'hintTop': {
+          if (typeof msg.on === 'boolean' && msg.on !== hintTop) {
+            hintTop = msg.on;
+            broadcastState();
           }
           break;
         }

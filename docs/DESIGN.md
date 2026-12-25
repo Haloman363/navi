@@ -32,6 +32,7 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 | `public/navi.js` | Shared browser code: connection, coordinate mapping, drawing. |
 | `public/guide.html`, `guide.js` | Guide page, for a phone or as the window over Moonlight. |
 | `public/keys.js`, `keys.css` | Finds button names in a hint and draws a controller or keyboard with them lit. |
+| `public/theme.css`, `fairy.svg`, `frame.svg`, `fonts/` | The look shared by overlay, guide and website. |
 | `public/overlay.html`, `overlay.js` | What the player sees. |
 | `test/*.test.js` | `node --test`. |
 
@@ -69,6 +70,7 @@ Client to server:
 | `{t:'remove', id}`, `{t:'clear'}` | Undo one, clear all |
 | `{t:'say', text}` | Short hint shown on the player's screen, max 200 chars |
 | `{t:'card', game}` | Show that game's notes on the player's screen; `null` hides them |
+| `{t:'hintTop', on}` | Show hints at the top of the player's screen instead of the bottom |
 | `{t:'notes.save', game, items:[{key,text}]}`, `{t:'notes.delete', game}` | Edit notes. game 1..80 chars, up to 60 items, key max 40, text max 300 |
 | `{t:'frame'}` | Ask for one screen image; at most one outstanding per client |
 | `{t:'visible', on}` | Overlay role only |
@@ -79,7 +81,7 @@ Server to client:
 
 | Message | Meaning |
 |---|---|
-| `{t:'state', paused, card, notes:{game:[{key,text}]}, screen:{w,h}, guides}` | After hello and after every change |
+| `{t:'state', paused, card, hintTop, notes:{game:[{key,text}]}, screen:{w,h}, guides}` | After hello and after every change |
 | `stroke`, `remove`, `clear`, `say` | Relayed to every other authenticated client |
 | `{t:'help'}` | The player pressed the help key; guides only |
 | binary message | JPEG answering `frame` |
@@ -105,6 +107,8 @@ Plain script defining `Navi` on `globalThis`, also `module.exports` when present
 - Tap pings, drag draws. Unpinned strokes fade out over the last second of a 5 s life, counted from their latest
   update. Pinned strokes stay until removed or cleared.
 - Hints stay for 8 s. No sound on the player's PC.
+- A fairy flies to the newest mark, or to the hint box when there is none. A ping is four arrowheads closing in.
+- Text between stars, such as `*crystal*`, is coloured in hints and notes.
 - Text in square brackets, such as `[R3]` or `[Shift]`, is shown as a keycap in hints and notes.
 - A hint that names a known button also shows a controller or keyboard with it lit. The device is worked out from
   the names: `[R3]` is a controller, `[Shift]` a keyboard. For names on both, such as `[A]`, the guide page marks the

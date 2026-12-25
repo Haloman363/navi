@@ -11,8 +11,8 @@ html, body {
   background: transparent;
   pointer-events: none;
   user-select: none;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #f0f9ff;
+  font: 500 16px var(--body);
+  font-variant-numeric: lining-nums;
 }
 
 #canvas {
@@ -24,58 +24,43 @@ html, body {
 }
 
 .hint {
+  --u: clamp(16px, 1.45vw, 34px);
   position: fixed;
   left: 50%;
-  bottom: 5.5vh;
+  bottom: 3.5vh;
   transform: translateX(-50%);
-  max-width: min(82vw, 760px);
-  padding: 0.65em 1.15em;
-  border-radius: 999px;
-  background: rgba(8, 15, 28, 0.86);
-  border: 1px solid rgba(186, 230, 253, 0.48);
-  box-shadow:
-    0 0 22px rgba(125, 211, 252, 0.32),
-    0 8px 28px rgba(0, 0, 0, 0.55);
-  color: #f8fafc;
-  font-size: clamp(18px, 1.85vw, 30px);
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: center;
-  letter-spacing: 0.01em;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
-  word-wrap: break-word;
-  transition: opacity 0.25s ease;
+  width: max-content;
+  max-width: min(76vw, 1500px);
+  transition: opacity .25s ease;
+}
+
+.hint-top .hint {
+  top: 3.5vh;
+  bottom: auto;
 }
 
 .hint.fading {
   opacity: 0;
 }
 
+.fairy {
+  --size: clamp(64px, 6.4vw, 130px);
+}
+
 .card {
   position: fixed;
-  right: 2.4vw;
+  right: 2vw;
   top: 50%;
   transform: translateY(-50%);
-  width: min(360px, 28vw);
-  max-height: 82vh;
+  width: min(420px, 27vw);
+  max-height: 60vh;
   overflow: hidden;
-  padding: 18px 20px;
-  border-radius: 18px;
-  background: rgba(8, 15, 28, 0.84);
-  border: 1px solid rgba(186, 230, 253, 0.38);
-  box-shadow:
-    0 0 24px rgba(125, 211, 252, 0.2),
-    0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
 .card-title {
   margin: 0 0 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(186, 230, 253, 0.22);
-  font-size: clamp(17px, 1.45vw, 24px);
-  font-weight: 700;
-  color: #e0f2fe;
-  text-shadow: 0 0 12px rgba(125, 211, 252, 0.45);
+  font: 700 clamp(20px, 1.8vw, 34px)/1.1 var(--title);
+  color: var(--gold);
   overflow-wrap: anywhere;
 }
 
@@ -92,9 +77,9 @@ html, body {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: clamp(15px, 1.25vw, 21px);
+  font-size: clamp(16px, 1.35vw, 26px);
   line-height: 1.35;
-  color: #f1f5f9;
+  color: var(--cream);
 }
 
 .card-key {
@@ -107,48 +92,14 @@ html, body {
   overflow-wrap: anywhere;
 }
 
-.keycap {
-  display: inline-block;
-  padding: 0.1em 0.48em;
-  margin: 0 0.12em;
-  border-radius: 7px;
-  background: rgba(224, 242, 254, 0.16);
-  border: 1px solid rgba(186, 230, 253, 0.55);
-  border-bottom-width: 2px;
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 0.88em;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hint {
     transition: none;
   }
 }
 
-.keys-panel {
-  position: fixed;
-  left: 50%;
-  top: 4vh; /* clear of the character, who is usually mid-screen */
-  transform: translateX(-50%);
-  width: clamp(260px, 21vw, 420px);
-  padding: 16px 20px;
-  border-radius: 22px;
-  background: rgba(8, 15, 28, 0.86);
-  border: 1px solid rgba(186, 230, 253, 0.38);
-}
-
-.keys-panel:has(.keys-key) {
-  width: clamp(420px, 36vw, 720px);
-}
-
-.keys-panel p {
-  margin: 10px 0 0;
-  text-align: center;
-  font-size: clamp(15px, 1.25vw, 21px);
-  font-weight: 600;
+/* Words stay readable when the fairy passes */
+.hint,
+.card {
+  z-index: 2;
 }
