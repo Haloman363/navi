@@ -1,0 +1,49 @@
+{
+  "name": "navi-companion",
+  "version": "0.1.0",
+  "description": "Companion overlay and guide tool for Moonlight and Sunshine",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "guide": "electron . --guide",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder",
+    "site": "rm -rf _site && cp -r site _site && cp public/navi.js public/keys.js public/keys.css assets/icon.svg assets/banner.png _site/"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "dev.navi.companion",
+    "productName": "Navi",
+    "files": [
+      "src/**/*",
+      "public/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    },
+    "publish": null,
+    "icon": "assets/icon.png"
+  },
+  "homepage": "https://haloman363.github.io/navi/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Haloman363/navi.git"
+  },
+  "author": "Haloman363"
+}

@@ -1,0 +1,16 @@
+.keys { display: block; width: 100%; height: auto; overflow: visible; font: 700 11px system-ui, sans-serif; }
+.keys .body { fill: #1b2740; stroke: #5b7197; stroke-width: 2; }
+.keys .btn > :is(rect, circle, path) { fill: #0d1526; stroke: #7e93b8; stroke-width: 1.5; }
+.keys text { fill: #dbe7fb; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.keys .small { font-size: 8px; fill: #a9bbd8; }
+.keys .lit > :is(rect, circle, path) {
+  fill: #fde047; stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 0 7px #fde047);
+  animation: keys-pulse 1.1s ease-in-out infinite alternate;
+}
+.keys .lit text { fill: #14100a; }
+.keys .lit .small { fill: #fde047; }
+.keys [role=button] { cursor: pointer; outline: none; }
+.keys [role=button]:hover > :is(rect, circle, path) { fill: #27406b; }
+.keys [role=button]:focus-visible > :is(rect, circle, path) { stroke: #67e8f9; stroke-width: 3; }
+@keyframes keys-pulse { to { fill: #fff3a8; } }
+@media (prefers-reduced-motion: reduce) { .keys .lit > * { animation: none; } }

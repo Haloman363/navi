@@ -1,0 +1,56 @@
+:root { --ink: #0f2a2b; --page: #e4eeea; --soft: #46605f; --gold: #fde047; --line: #b5cbc5; color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 18px/1.55 "Segoe UI Variable Text", "Avenir Next", system-ui, sans-serif; }
+header, main, footer { max-width: 1240px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 48px); }
+header { display: flex; justify-content: space-between; align-items: center; padding-block: 20px; }
+a { color: inherit; text-underline-offset: 4px; }
+:focus-visible { outline: 3px solid #0b7285; outline-offset: 3px; border-radius: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; text-decoration: none; }
+nav { display: flex; gap: clamp(14px, 3vw, 30px); font-size: 16px; }
+nav a { text-decoration: none; padding: 8px 0; }
+nav a:hover { text-decoration: underline; }
+h1, h2 { font-family: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Avenir Next", system-ui, sans-serif; line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+h1 { font-size: clamp(46px, 7.4vw, 100px); font-weight: 800; margin: 0; }
+h1 em { font-style: normal; box-shadow: inset 0 -.2em var(--gold); }
+h2 { font-size: 24px; margin: 0 0 8px; letter-spacing: -.01em; }
+.hero { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(24px, 5vw, 72px); align-items: end; padding: clamp(24px, 5vw, 64px) 0 clamp(28px, 4vw, 48px); }
+.hero p { margin: 0 0 18px; }
+.actions { display: flex; align-items: center; gap: 22px; }
+.button { background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; padding: 13px 26px; border-radius: 12px; }
+.button:hover { background: #1c4a4b; }
+.hero .small { font-size: 15px; color: var(--soft); margin: 0; }
+.screen { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #1c4a5a; border: clamp(5px, .8vw, 10px) solid var(--ink); }
+.screen img, .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.screen canvas { cursor: crosshair; touch-action: pan-y; }
+.demo-hint, .demo-keys { position: absolute; left: 50%; transform: translateX(-50%); background: #080f1ce0; color: #f8fafc; border: 1px solid #bae6fd7a; pointer-events: none; }
+.demo-hint { bottom: 5%; margin: 0; padding: .5em 1.1em; border-radius: 99px; font-weight: 600; font-size: clamp(13px, 1.7vw, 22px); white-space: nowrap; }
+.demo-keys { top: 4%; width: 27%; padding: 1.4% 1.6%; border-radius: 16px; }
+.demo-keys:has(.keys-key) { width: 48%; }
+.demo-keys p { margin: 8px 0 0; text-align: center; font-size: clamp(10px, 1.2vw, 15px); line-height: 1.3; }
+.keycap, kbd { display: inline-block; padding: .05em .45em; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 6px; font: inherit; font-size: .88em; font-weight: 700; margin: 0 .15em; }
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 0 0; font-size: 16px; }
+.try strong { margin-right: 6px; }
+.try button { font: inherit; color: inherit; background: none; border: 1.5px solid var(--ink); border-radius: 10px; padding: 9px 15px; min-height: 44px; cursor: pointer; }
+.try button:hover { background: var(--gold); }
+.points { display: grid; grid-template-columns: 1fr 1fr; gap: 40px clamp(32px, 7vw, 100px); padding: clamp(60px, 9vw, 120px) 0; }
+.points p { margin: 0; color: var(--soft); max-width: 46ch; }
+.setup { background: var(--ink); color: #eaf4f1; border-radius: 22px; padding: clamp(28px, 5vw, 64px); }
+.setup h2, .questions h2 { font-size: clamp(30px, 4vw, 46px); margin-bottom: 24px; }
+.setup ol { margin: 0; padding: 0 0 0 1.3em; display: grid; gap: 18px; max-width: 68ch; }
+.setup li::marker { color: var(--gold); font-weight: 800; }
+.setup p { margin: 26px 0 0; color: #b5cbc5; }
+.questions { padding: clamp(60px, 9vw, 110px) 0 60px; max-width: 760px; }
+details { border-top: 1px solid var(--line); }
+details:last-child { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; padding: 16px 0; font-weight: 650; }
+details p { margin: 0 0 20px; color: var(--soft); }
+footer { padding-block: 26px 44px; font-size: 15px; color: var(--soft); }
+@media (max-width: 760px) {
+  .hero, .points { grid-template-columns: 1fr; }
+  .points { gap: 32px; }
+  .demo-keys { width: 38%; }
+  .demo-keys:has(.keys-key) { width: 74%; }
+  .demo-keys p { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

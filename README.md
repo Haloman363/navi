@@ -1,5 +1,87 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
+
+<img src="assets/icon.svg" width="96" height="96" alt="">
 
 # Navi
 
-Created in [T3 Code](https://t3.codes).
+**Point at things on someone else's game while you watch over Moonlight.**
+
+[![Build](https://github.com/Haloman363/navi/actions/workflows/build.yml/badge.svg)](https://github.com/Haloman363/navi/actions/workflows/build.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-0f2a2b)](LICENSE)
+![Windows and Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux-0f2a2b)
+
+[Website and live demo](https://haloman363.github.io/navi/) · [Download](https://github.com/Haloman363/navi/releases) · [Report a problem](https://github.com/Haloman363/navi/issues)
+
+<img src="assets/banner.png" alt="A platform game with a lever circled in yellow, a controller with the X button lit, and the hint: X, pull the lever.">
+
+</div>
+
+Navi is for the person on the sofa, or in the other room, helping someone newer to games. Circle what you
+mean and it appears on their screen. It runs beside [Moonlight](https://moonlight-stream.org) and
+[Sunshine](https://github.com/LizardByte/Sunshine) and changes neither.
+
+> [!NOTE]
+> Early preview. It has not been tested over real games on Windows, or on a Steam Deck, yet.
+
+## What it does
+
+- **Ping and draw.** Tap to ping; drag for a pen line, circle or arrow. Marks fade unless pinned.
+- **Show the button.** Put `[R3]` or `[Shift]` in a hint, and a controller or keyboard lights it up on their screen.
+- **Keep notes.** Save the controls each game never explains. Show the list, or send one line at the right moment.
+- **Leave the player in charge.** They can ask for help or pause Navi with a shortcut. Pausing also stops
+  sharing their screen.
+
+| Draw from your phone | Pick a button | Notes for each game |
+|:---:|:---:|:---:|
+| <img src="assets/phone-draw.png" width="240" alt="The phone page, with a circle drawn on the player's game."> | <img src="assets/phone-buttons.png" width="240" alt="A controller on the phone page. Every button can be tapped."> | <img src="assets/phone-notes.png" width="240" alt="Saved notes for a game, with a Send button on each."> |
+
+## Get started
+
+**On the player's PC**, the one running Sunshine:
+
+1. [Download](https://github.com/Haloman363/navi/releases) and start Navi. A QR code appears.
+2. If the firewall asks, allow Navi on **private** networks.
+3. Set the game to **borderless** or **windowed**. Nothing can draw over exclusive fullscreen.
+
+**As the guide**, choose one:
+
+- **Phone or tablet:** scan the QR code.
+- **PC, on top of Moonlight:** start Navi with `--guide "<pairing link>"`. Run Moonlight borderless, not fullscreen.
+
+| Shortcut | Who | What it does |
+|---|---|---|
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Player | Ask for help |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Player | Pause or resume Navi |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> | Guide on a PC | Hide or show the drawing window |
+
+<details>
+<summary><strong>Stop your mouse moving theirs</strong></summary>
+
+Moonlight sends your mouse and keyboard to the player's PC. If you only watch, set `mouse`, `keyboard` and
+`controller` to disabled in Sunshine's Input settings. This applies to everyone who connects to that PC.
+</details>
+
+## Safety
+
+- **Network:** keep Navi on a trusted home network or a VPN. Traffic is not encrypted, and anyone with the pairing
+  link can see and draw on the player's screen. Do not forward its port to the internet.
+- **Anti-cheat:** Navi is an ordinary window and does not inject into games. Some anti-cheat software may still
+  object to overlays, so quit Navi before competitive online games.
+- **Linux:** desktops need XWayland. Steam game mode support is experimental and needs `xprop`.
+
+## Develop
+
+```sh
+npm install
+npm test
+npm start                            # the player's side
+npm run guide -- "<pairing link>"    # the guide's window
+npm run site                         # builds the website into _site/
+```
+
+There is no build step and no framework: Electron, plain JavaScript, `ws` and `qrcode`.
+[docs/DESIGN.md](docs/DESIGN.md) covers the design and the protocol.
+
+## Licence
+
+[MIT](LICENSE). A hobby project, not affiliated with Nintendo, Moonlight or Sunshine.

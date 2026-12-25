@@ -1,0 +1,1041 @@
+(function () {
+  'use strict';
+
+  var params = new URLSearchParams(window.location.search);
+  var isOver = params.get('over') === '1';
+  if (isOver) {
+    document.documentElement.classList.add('is-over');
+  }
+
+  var STREAM_KEY = 'navi.streamSize';
+  var BASE_TITLE = 'Navi Guide';
+  var FRAME_INTERVAL_MS = 500;
+  var SEND_INTERVAL_MS = 34;
+  var TAP_THRESHOLD_PX = 8;
+
+  // Elements
+  var statusEl = document.getElementById('status');
+  var helpBanner = document.getElementById('help-banner');
+  var btnHelpDismiss = document.getElementById('btn-help-dismiss');
+  var errorBanner = document.getElementById('error-banner');
+  var stageEl = document.getElementById('stage');
+  var bgCanvas = document.getElementById('bg-canvas');
+  var bgCtx = bgCanvas.getContext('2d');
+  var drawCanvas = document.getElementById('draw-canvas');
+  var drawCtx = drawCanvas.getContext('2d');
+  var stageMessage = document.getElementById('stage-message');
+
+  var btnStream = document.getElementById('btn-stream');
+  var streamPanel = document.getElementById('stream-panel');
+  var btnStreamClose = document.getElementById('btn-stream-close');
+  var streamPreset = document.getElementById('stream-preset');
+  var streamWInput = document.getElementById('stream-w');
+  var streamHInput = document.getElementById('stream-h');
+  var btnStreamApply = document.getElementById('btn-stream-apply');
+
+  var btnNotes = document.getElementById('btn-notes');
+  var notesPanel = document.getElementById('notes-panel');
+  var btnNotesClose = document.getElementById('btn-notes-close');
+  var notesDirtyBadge = document.getElementById('notes-dirty');
+  var gameSelect = document.getElementById('game-select');
+  var btnDeleteGame = document.getElementById('btn-delete-game');
+  var addGameForm = document.getElementById('add-game-form');
+  var newGameInput = document.getElementById('new-game-input');
+  var btnShowCard = document.getElementById('btn-show-card');
+  var notesList = document.getElementById('notes-list');
+  var btnAddRow = document.getElementById('btn-add-row');
+  var btnSaveNotes = document.getElementById('btn-save-notes');
+
+  var hintForm = document.getElementById('hint-form');
+  var hintInput = document.getElementById('hint-input');
+
+  var toolButtons = Array.prototype.slice.call(document.querySelectorAll('.tool-btn[data-tool]'));
+  var colorButtons = Array.prototype.slice.call(document.querySelectorAll('.color-btn[data-color]'));
+  var btnPin = document.getElementById('btn-pin');
+  var btnUndo = document.getElementById('btn-undo');
+  var btnClear = document.getElementById('btn-clear');
+
+  // App state
+  var conn = null;
+  var connected = false;
+  var fatalError = false;
+  var paused = false;
+  var screen = { w: 1920, h: 1080 };
+  var customStream = loadStreamSize();
+  var stageW = 1;
+  var stageH = 1;
+
+  // Drawing state
+  var tool = 'pen';
+  var color = Navi.COLORS[0];
+  var pinned = false;
+  var strokes = new Map();
+  var myStrokeIds = [];
+  var strokeSeq = 0;
+  var rafId = 0;
+
+  var activePointerId = null;
+  var activeStroke = null;
+  var activeStartPx = null;
+  var activeDragged = false;
+  var activeLastSentAt = 0;
+  var activeSendTimer = null;
+
+  // Frame capture state (normal mode only)
+  var currentImg = null;
+  var currentBlobUrl = null;
+  var framePending = false;
+  var lastFrameReqAt = 0;
+  var frameTimer = null;
+  var noFrameReason = null;
+
+  // Notes state
+  var serverNotes = {};
+  var cardGame = null;
+  var selectedGame = '';
+  var draftItems = [];
+  var draftIsNew = false;
+  var notesDirty = false;
+  var helpActive = false;
+
+  if (isOver) {
+    btnStream.hidden = false;
+    var btnExit = document.getElementById('btn-exit');
+    btnExit.hidden = false;
+    btnExit.addEventListener('click', function () { window.close(); });
+    syncStreamInputs();
+  }
+
+  function loadStreamSize() {
+    try {
+      var raw = localStorage.getItem(STREAM_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.w >= 160 && parsed.h >= 120) {
+        return { w: Math.round(parsed.w), h: Math.round(parsed.h) };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveStreamSize(size) {
+    customStream = size;
+    try {
+      if (size) {
+        localStorage.setItem(STREAM_KEY, JSON.stringify(size));
+      } else {
+        localStorage.removeItem(STREAM_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function activeStream() {
+    return customStream || screen;
+  }
+
+  function syncStreamInputs() {
+    var s = activeStream();
+    streamWInput.value = String(s.w);
+    streamHInput.value = String(s.h);
+    if (!customStream) {
+      streamPreset.value = 'auto';
+      return;
+    }
+    var key = customStream.w + 'x' + customStream.h;
+    var found = false;
+    for (var i = 0; i < streamPreset.options.length; i++) {
+      if (streamPreset.options[i].value === key) {
+        found = true;
+        break;
+      }
+    }
+    streamPreset.value = found ? key : 'custom';
+  }
+
+  function activeRect() {
+    if (isOver) {
+      return Navi.screenRect(stageW, stageH, activeStream(), screen);
+    }
+    return Navi.fit(stageW, stageH, screen.w, screen.h);
+  }
+
+  function setStatus(text, tone) {
+    statusEl.textContent = text;
+    statusEl.classList.remove('ok', 'warn', 'bad');
+    if (tone) statusEl.classList.add(tone);
+  }
+
+  function updateStageMessage() {
+    if (isOver || fatalError) {
+      stageMessage.hidden = true;
+      return;
+    }
+    if (!connected) {
+      stageMessage.textContent = 'Disconnected — reconnecting…';
+      stageMessage.hidden = false;
+    } else if (paused) {
+      stageMessage.textContent = 'Paused by player';
+      stageMessage.hidden = false;
+    } else if (noFrameReason === 'paused') {
+      stageMessage.textContent = 'Paused by player';
+      stageMessage.hidden = false;
+    } else if (noFrameReason === 'unavailable' && !currentImg) {
+      stageMessage.textContent = 'Screen capture unavailable — you can still draw here';
+      stageMessage.hidden = false;
+    } else if (!currentImg) {
+      stageMessage.textContent = 'Waiting for screen image — you can still draw here';
+      stageMessage.hidden = false;
+    } else {
+      stageMessage.hidden = true;
+    }
+  }
+
+  function resize() {
+    var rect = stageEl.getBoundingClientRect();
+    stageW = Math.max(1, rect.width);
+    stageH = Math.max(1, rect.height);
+    var dpr = window.devicePixelRatio || 1;
+    var pw = Math.max(1, Math.round(stageW * dpr));
+    var ph = Math.max(1, Math.round(stageH * dpr));
+    bgCanvas.width = pw;
+    bgCanvas.height = ph;
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawCanvas.width = pw;
+    drawCanvas.height = ph;
+    drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    renderBg();
+    renderStrokes(performance.now());
+  }
+
+  function renderBg() {
+    bgCtx.clearRect(0, 0, stageW, stageH);
+    if (isOver) return;
+
+    var r = activeRect();
+    if (r.w <= 0 || r.h <= 0) return;
+
+    if (currentImg && !paused) {
+      bgCtx.drawImage(currentImg, r.x, r.y, r.w, r.h);
+    } else {
+      // Blank drawing frame matching the player's screen aspect.
+      bgCtx.fillStyle = '#0f1829';
+      bgCtx.fillRect(r.x, r.y, r.w, r.h);
+    }
+    bgCtx.strokeStyle = 'rgba(186, 230, 253, 0.25)';
+    bgCtx.lineWidth = 1;
+    bgCtx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(0, r.w - 1), Math.max(0, r.h - 1));
+  }
+
+  function revokeFrame() {
+    currentImg = null;
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = null;
+    }
+    renderBg();
+  }
+
+  function stopFrameTimer() {
+    if (frameTimer !== null) {
+      clearTimeout(frameTimer);
+      frameTimer = null;
+    }
+  }
+
+  function scheduleNextFrame() {
+    if (isOver || fatalError || !connected || paused || framePending) return;
+    if (document.visibilityState !== 'visible') return;
+    stopFrameTimer();
+    var elapsed = performance.now() - lastFrameReqAt;
+    var wait = Math.max(0, FRAME_INTERVAL_MS - elapsed);
+    frameTimer = setTimeout(function () {
+      frameTimer = null;
+      requestFrame();
+    }, wait);
+  }
+
+  function requestFrame() {
+    if (isOver || fatalError || !connected || paused || framePending) return;
+    if (document.visibilityState !== 'visible') return;
+    lastFrameReqAt = performance.now();
+    framePending = true;
+    if (!conn || !conn.send({ t: 'frame' })) {
+      framePending = false;
+    }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      scheduleNextFrame();
+    } else {
+      stopFrameTimer();
+    }
+  });
+
+  window.addEventListener('beforeunload', revokeFrame);
+
+  // Drawing & animation
+  function renderStrokes(now) {
+    drawCtx.clearRect(0, 0, stageW, stageH);
+    var r = activeRect();
+    var still = Navi.reducedMotion();
+    var needsMore = false;
+    var expired = [];
+
+    strokes.forEach(function (entry, id) {
+      var age = now - entry.updatedAt;
+      var drawn = Navi.draw(drawCtx, entry.stroke, r, age);
+      if (!drawn && !entry.stroke.pin) {
+        expired.push(id);
+        return;
+      }
+      if (!entry.stroke.pin || (entry.stroke.kind === 'ping' && !still)) {
+        needsMore = true;
+      }
+    });
+
+    for (var i = 0; i < expired.length; i++) {
+      strokes.delete(expired[i]);
+    }
+    return needsMore;
+  }
+
+  function tick(now) {
+    rafId = 0;
+    if (renderStrokes(now)) {
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  function kickDraw() {
+    if (!rafId) {
+      if (renderStrokes(performance.now())) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+  }
+
+  function newStrokeId() {
+    strokeSeq++;
+    return Date.now().toString(36) + '-' + strokeSeq.toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function round4(n) {
+    return Math.round(n * 10000) / 10000;
+  }
+
+  function pointFromEvent(ev, clamp) {
+    var bounds = drawCanvas.getBoundingClientRect();
+    var px = ev.clientX - bounds.left;
+    var py = ev.clientY - bounds.top;
+
+    if (isOver) {
+      var mapped = Navi.toScreen(px, py, stageW, stageH, activeStream(), screen);
+      if (mapped) return [round4(mapped[0]), round4(mapped[1])];
+      if (!clamp) return null;
+      var rOver = activeRect();
+      if (rOver.w <= 0 || rOver.h <= 0) return null;
+      return [
+        round4(Math.max(0, Math.min(1, (px - rOver.x) / rOver.w))),
+        round4(Math.max(0, Math.min(1, (py - rOver.y) / rOver.h)))
+      ];
+    }
+
+    var r = activeRect();
+    if (r.w <= 0 || r.h <= 0) return null;
+    if (!clamp && (px < r.x || px > r.x + r.w || py < r.y || py > r.y + r.h)) {
+      return null;
+    }
+    return [
+      round4(Math.max(0, Math.min(1, (px - r.x) / r.w))),
+      round4(Math.max(0, Math.min(1, (py - r.y) / r.h)))
+    ];
+  }
+
+  function clearSendTimer() {
+    if (activeSendTimer !== null) {
+      clearTimeout(activeSendTimer);
+      activeSendTimer = null;
+    }
+  }
+
+  function sendStroke(stroke, force) {
+    if (!stroke || paused || !connected) return;
+    var payload = {
+      t: 'stroke',
+      id: stroke.id,
+      kind: stroke.kind,
+      color: stroke.color,
+      points: stroke.kind === 'pen' ? Navi.thinPoints(stroke.points, Navi.MAX_PEN_POINTS) : stroke.points,
+      pin: Boolean(stroke.pin)
+    };
+    stroke.points = payload.points;
+
+    var now = performance.now();
+    if (force || now - activeLastSentAt >= SEND_INTERVAL_MS) {
+      clearSendTimer();
+      activeLastSentAt = now;
+      if (conn) conn.send(payload);
+    } else if (activeSendTimer === null) {
+      var wait = Math.max(1, SEND_INTERVAL_MS - (now - activeLastSentAt));
+      activeSendTimer = setTimeout(function () {
+        activeSendTimer = null;
+        if (activeStroke && activeStroke.id === stroke.id) {
+          sendStroke(activeStroke, true);
+        }
+      }, wait);
+    }
+  }
+
+  function rememberOwnStroke(id) {
+    myStrokeIds.push(id);
+    if (myStrokeIds.length > 200) myStrokeIds.shift();
+  }
+
+  drawCanvas.addEventListener('pointerdown', function (ev) {
+    if (activePointerId !== null) return;
+    if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+    if (paused || fatalError) return;
+
+    var pt = pointFromEvent(ev, false);
+    if (!pt) return;
+
+    activePointerId = ev.pointerId;
+    try { drawCanvas.setPointerCapture(ev.pointerId); } catch (_) {}
+
+    var bounds = drawCanvas.getBoundingClientRect();
+    activeStartPx = [ev.clientX - bounds.left, ev.clientY - bounds.top];
+    activeDragged = false;
+    activeLastSentAt = 0;
+
+    activeStroke = {
+      id: newStrokeId(),
+      kind: tool,
+      color: color,
+      points: [pt],
+      pin: pinned
+    };
+
+    if (tool === 'ping') {
+      strokes.set(activeStroke.id, { stroke: activeStroke, updatedAt: performance.now() });
+      rememberOwnStroke(activeStroke.id);
+      sendStroke(activeStroke, true);
+      kickDraw();
+    }
+  });
+
+  drawCanvas.addEventListener('pointermove', function (ev) {
+    if (ev.pointerId !== activePointerId || !activeStroke) return;
+    if (activeStroke.kind === 'ping') return;
+
+    var bounds = drawCanvas.getBoundingClientRect();
+    var dx = (ev.clientX - bounds.left) - activeStartPx[0];
+    var dy = (ev.clientY - bounds.top) - activeStartPx[1];
+    if (!activeDragged && Math.hypot(dx, dy) >= TAP_THRESHOLD_PX) {
+      activeDragged = true;
+      rememberOwnStroke(activeStroke.id);
+    }
+    if (!activeDragged) return;
+
+    var pt = pointFromEvent(ev, true);
+    if (!pt) return;
+
+    if (activeStroke.kind === 'pen') {
+      var prev = activeStroke.points[activeStroke.points.length - 1];
+      if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) >= 0.002) {
+        activeStroke.points.push(pt);
+        if (activeStroke.points.length > Navi.MAX_PEN_POINTS) {
+          activeStroke.points = Navi.thinPoints(activeStroke.points, Navi.MAX_PEN_POINTS);
+        }
+      }
+    } else {
+      activeStroke.points = [activeStroke.points[0], pt];
+    }
+
+    strokes.set(activeStroke.id, { stroke: activeStroke, updatedAt: performance.now() });
+    sendStroke(activeStroke, false);
+    kickDraw();
+  });
+
+  function finishStroke(ev) {
+    if (ev.pointerId !== activePointerId || !activeStroke) return;
+    clearSendTimer();
+
+    var convertedToPing = false;
+    if (activeStroke.kind !== 'ping' && !activeDragged) {
+      // A tap with any tool pings.
+      activeStroke.kind = 'ping';
+      activeStroke.points = [activeStroke.points[0]];
+      convertedToPing = true;
+      rememberOwnStroke(activeStroke.id);
+    } else if (activeStroke.kind !== 'ping') {
+      var endPt = pointFromEvent(ev, true);
+      if (endPt) {
+        if (activeStroke.kind === 'pen') {
+          var prev = activeStroke.points[activeStroke.points.length - 1];
+          if (!prev || Math.hypot(endPt[0] - prev[0], endPt[1] - prev[1]) >= 0.001) {
+            activeStroke.points.push(endPt);
+          }
+          activeStroke.points = Navi.thinPoints(activeStroke.points, Navi.MAX_PEN_POINTS);
+        } else {
+          activeStroke.points = [activeStroke.points[0], endPt];
+        }
+      }
+    }
+
+    if (activeStroke.kind !== 'ping' || convertedToPing) {
+      strokes.set(activeStroke.id, { stroke: activeStroke, updatedAt: performance.now() });
+      sendStroke(activeStroke, true);
+      kickDraw();
+    }
+
+    try { drawCanvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+    activePointerId = null;
+    activeStroke = null;
+    activeStartPx = null;
+    activeDragged = false;
+  }
+
+  drawCanvas.addEventListener('pointerup', finishStroke);
+  drawCanvas.addEventListener('pointercancel', finishStroke);
+
+  // Toolbar controls
+  toolButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      tool = btn.dataset.tool;
+      toolButtons.forEach(function (b) {
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+
+  colorButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      color = btn.dataset.color;
+      colorButtons.forEach(function (b) {
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+    });
+  });
+
+  btnPin.addEventListener('click', function () {
+    pinned = !pinned;
+    btnPin.setAttribute('aria-pressed', pinned ? 'true' : 'false');
+  });
+
+  btnUndo.addEventListener('click', function () {
+    var targetId = null;
+    while (myStrokeIds.length > 0) {
+      var candidate = myStrokeIds.pop();
+      if (strokes.has(candidate)) {
+        targetId = candidate;
+        break;
+      }
+    }
+    if (!targetId && strokes.size > 0) {
+      var keys = Array.from(strokes.keys());
+      targetId = keys[keys.length - 1];
+    }
+    if (!targetId) return;
+    strokes.delete(targetId);
+    if (conn) conn.send({ t: 'remove', id: targetId });
+    kickDraw();
+  });
+
+  btnClear.addEventListener('click', function () {
+    strokes.clear();
+    myStrokeIds = [];
+    if (conn) conn.send({ t: 'clear' });
+    renderStrokes(performance.now());
+  });
+
+  // Hint sending
+  function sendHint(raw) {
+    var text = Keys.tag(String(raw || '').trim().slice(0, 200), keysDevice.value);
+    if (!text || paused || !conn) return false;
+    return conn.send({ t: 'say', text: text });
+  }
+
+  hintForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (sendHint(hintInput.value)) {
+      hintInput.value = '';
+    }
+  });
+
+  // Controller and keyboard picker
+  var DEVICE_KEY = 'navi.device';
+  var btnKeys = document.getElementById('btn-keys');
+  var keysPanel = document.getElementById('keys-panel');
+  var keysDevice = document.getElementById('keys-device');
+  var keysPick = document.getElementById('keys-pick');
+
+  function renderKeys() {
+    var spec = { device: keysDevice.value === 'key' ? 'key' : 'pad', ps: keysDevice.value === 'ps', lit: [] };
+    keysPick.replaceChildren(Keys.svg(spec, function (token) {
+      if (sendHint((token + ' ' + hintInput.value).slice(0, 200))) hintInput.value = '';
+    }));
+  }
+
+  try {
+    if (/^(pad|ps|key)$/.test(localStorage.getItem(DEVICE_KEY))) keysDevice.value = localStorage.getItem(DEVICE_KEY);
+  } catch (_) {}
+  keysDevice.addEventListener('change', function () {
+    try { localStorage.setItem(DEVICE_KEY, keysDevice.value); } catch (_) {}
+    renderKeys();
+  });
+  renderKeys();
+
+  // Help banner
+  function showHelp() {
+    helpActive = true;
+    helpBanner.hidden = false;
+    document.title = '(HELP!) ' + BASE_TITLE;
+    try {
+      if (navigator.vibrate) navigator.vibrate([160, 80, 160]);
+    } catch (_) {}
+  }
+
+  btnHelpDismiss.addEventListener('click', function () {
+    helpActive = false;
+    helpBanner.hidden = true;
+    document.title = BASE_TITLE;
+  });
+
+  // Panels
+  function setPanel(btn, panel, open) {
+    panel.hidden = !open;
+    btn.setAttribute('aria-pressed', open ? 'true' : 'false');
+  }
+
+  var panels = [[btnNotes, notesPanel], [btnStream, streamPanel], [btnKeys, keysPanel]];
+  function toggleOnly(panel) {
+    var open = panel.hidden;
+    panels.forEach(function (p) { setPanel(p[0], p[1], open && p[1] === panel); });
+  }
+
+  btnNotes.addEventListener('click', function () { toggleOnly(notesPanel); });
+  btnKeys.addEventListener('click', function () { toggleOnly(keysPanel); });
+  btnStream.addEventListener('click', function () {
+    toggleOnly(streamPanel);
+    syncStreamInputs();
+  });
+
+  btnNotesClose.addEventListener('click', function () {
+    setPanel(btnNotes, notesPanel, false);
+  });
+
+  document.getElementById('btn-keys-close').addEventListener('click', function () {
+    setPanel(btnKeys, keysPanel, false);
+  });
+
+  btnStreamClose.addEventListener('click', function () {
+    setPanel(btnStream, streamPanel, false);
+  });
+
+  streamPreset.addEventListener('change', function () {
+    var val = streamPreset.value;
+    if (val === 'auto') {
+      saveStreamSize(null);
+      syncStreamInputs();
+      renderStrokes(performance.now());
+      return;
+    }
+    if (val === 'custom') return;
+    var parts = val.split('x');
+    var w = parseInt(parts[0], 10);
+    var h = parseInt(parts[1], 10);
+    if (w >= 160 && h >= 120) {
+      saveStreamSize({ w: w, h: h });
+      syncStreamInputs();
+      renderStrokes(performance.now());
+    }
+  });
+
+  btnStreamApply.addEventListener('click', function () {
+    var w = parseInt(streamWInput.value, 10);
+    var h = parseInt(streamHInput.value, 10);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w < 160 || h < 120 || w > 7680 || h > 4320) {
+      return;
+    }
+    saveStreamSize({ w: w, h: h });
+    syncStreamInputs();
+    renderStrokes(performance.now());
+  });
+
+  // Notes management (protects unsaved edits from incoming state messages)
+  function setDirty(flag) {
+    notesDirty = Boolean(flag);
+    notesDirtyBadge.hidden = !notesDirty;
+  }
+
+  function cloneItems(items) {
+    if (!Array.isArray(items)) return [];
+    return items.map(function (it) {
+      return {
+        key: it && typeof it.key === 'string' ? it.key : '',
+        text: it && typeof it.text === 'string' ? it.text : ''
+      };
+    });
+  }
+
+  function formatNoteHint(key, text) {
+    var k = String(key || '').trim();
+    var t = String(text || '').trim();
+    if (k && t) {
+      var token = /^\[.+\]$/.test(k) ? k : '[' + k + ']';
+      return (token + ' ' + t).slice(0, 200);
+    }
+    if (k) {
+      return (/^\[.+\]$/.test(k) ? k : '[' + k + ']').slice(0, 200);
+    }
+    return t.slice(0, 200);
+  }
+
+  function allGameNames() {
+    var names = Object.keys(serverNotes).sort(function (a, b) {
+      return a.localeCompare(b);
+    });
+    if (selectedGame && names.indexOf(selectedGame) === -1) {
+      names.push(selectedGame);
+    }
+    return names;
+  }
+
+  function renderGameSelect() {
+    while (gameSelect.firstChild) gameSelect.removeChild(gameSelect.firstChild);
+    var names = allGameNames();
+    if (names.length === 0) {
+      var empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = 'No games yet';
+      gameSelect.appendChild(empty);
+      gameSelect.disabled = true;
+    } else {
+      gameSelect.disabled = false;
+      for (var i = 0; i < names.length; i++) {
+        var opt = document.createElement('option');
+        opt.value = names[i];
+        opt.textContent = names[i];
+        gameSelect.appendChild(opt);
+      }
+      if (names.indexOf(selectedGame) === -1) {
+        selectedGame = names[0];
+        draftItems = cloneItems(serverNotes[selectedGame]);
+        draftIsNew = false;
+        setDirty(false);
+      }
+      gameSelect.value = selectedGame;
+    }
+
+    btnDeleteGame.disabled = !selectedGame;
+    btnAddRow.disabled = !selectedGame || draftItems.length >= 60;
+    btnSaveNotes.disabled = !selectedGame;
+
+    var isShowing = Boolean(selectedGame && cardGame === selectedGame);
+    btnShowCard.setAttribute('aria-pressed', isShowing ? 'true' : 'false');
+    btnShowCard.disabled = !selectedGame;
+    btnNotes.classList.toggle('card-active', Boolean(cardGame));
+  }
+
+  function renderNotesRows() {
+    while (notesList.firstChild) notesList.removeChild(notesList.firstChild);
+
+    if (!selectedGame) {
+      var p = document.createElement('li');
+      p.className = 'empty-notes';
+      p.textContent = 'Add a game above to save control reminders.';
+      notesList.appendChild(p);
+      return;
+    }
+
+    if (draftItems.length === 0) {
+      var empty = document.createElement('li');
+      empty.className = 'empty-notes';
+      empty.textContent = 'No rows yet. Tap "+ Row" to add a control.';
+      notesList.appendChild(empty);
+      return;
+    }
+
+    draftItems.forEach(function (item, index) {
+      var li = document.createElement('li');
+      li.className = 'note-row';
+
+      var keyInput = document.createElement('input');
+      keyInput.type = 'text';
+      keyInput.className = 'input';
+      keyInput.maxLength = 40;
+      keyInput.placeholder = 'R3';
+      keyInput.setAttribute('aria-label', 'Key or button');
+      keyInput.value = item.key;
+      keyInput.addEventListener('input', function () {
+        draftItems[index].key = keyInput.value;
+        setDirty(true);
+      });
+
+      var textInput = document.createElement('input');
+      textInput.type = 'text';
+      textInput.className = 'input';
+      textInput.maxLength = 300;
+      textInput.placeholder = 'What it does';
+      textInput.setAttribute('aria-label', 'Action description');
+      textInput.value = item.text;
+      textInput.addEventListener('input', function () {
+        draftItems[index].text = textInput.value;
+        setDirty(true);
+      });
+
+      var actions = document.createElement('div');
+      actions.className = 'note-row-actions';
+
+      var sendBtn = document.createElement('button');
+      sendBtn.type = 'button';
+      sendBtn.className = 'btn-secondary note-send';
+      sendBtn.textContent = 'Send';
+      sendBtn.addEventListener('click', function () {
+        var msg = formatNoteHint(draftItems[index].key, draftItems[index].text);
+        if (msg) sendHint(msg);
+      });
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-danger';
+      delBtn.textContent = 'Remove';
+      delBtn.addEventListener('click', function () {
+        draftItems.splice(index, 1);
+        setDirty(true);
+        renderNotesRows();
+        btnAddRow.disabled = !selectedGame || draftItems.length >= 60;
+      });
+
+      actions.appendChild(sendBtn);
+      actions.appendChild(delBtn);
+
+      li.appendChild(keyInput);
+      li.appendChild(textInput);
+      li.appendChild(actions);
+      notesList.appendChild(li);
+    });
+  }
+
+  gameSelect.addEventListener('change', function () {
+    var next = gameSelect.value;
+    if (next === selectedGame) return;
+    if (notesDirty && !window.confirm('Discard unsaved changes for ' + selectedGame + '?')) {
+      gameSelect.value = selectedGame;
+      return;
+    }
+    selectedGame = next;
+    draftItems = cloneItems(serverNotes[selectedGame]);
+    draftIsNew = false;
+    setDirty(false);
+    renderGameSelect();
+    renderNotesRows();
+  });
+
+  addGameForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = newGameInput.value.trim().slice(0, 80);
+    if (!name) return;
+    if (notesDirty && name !== selectedGame && !window.confirm('Discard unsaved changes for ' + selectedGame + '?')) {
+      return;
+    }
+    newGameInput.value = '';
+    selectedGame = name;
+    if (Object.prototype.hasOwnProperty.call(serverNotes, name)) {
+      draftItems = cloneItems(serverNotes[name]);
+      draftIsNew = false;
+      setDirty(false);
+    } else {
+      draftItems = [{ key: '', text: '' }];
+      draftIsNew = true;
+      setDirty(true);
+    }
+    renderGameSelect();
+    renderNotesRows();
+  });
+
+  btnAddRow.addEventListener('click', function () {
+    if (!selectedGame || draftItems.length >= 60) return;
+    draftItems.push({ key: '', text: '' });
+    setDirty(true);
+    renderNotesRows();
+    btnAddRow.disabled = draftItems.length >= 60;
+  });
+
+  btnSaveNotes.addEventListener('click', function () {
+    if (!selectedGame || !conn) return;
+    var cleaned = draftItems
+      .map(function (it) {
+        return {
+          key: String(it.key || '').trim().slice(0, 40),
+          text: String(it.text || '').trim().slice(0, 300)
+        };
+      })
+      .filter(function (it) { return it.key || it.text; })
+      .slice(0, 60);
+
+    if (conn.send({ t: 'notes.save', game: selectedGame, items: cleaned })) {
+      draftItems = cloneItems(cleaned);
+      draftIsNew = false;
+      setDirty(false);
+      renderNotesRows();
+    }
+  });
+
+  btnDeleteGame.addEventListener('click', function () {
+    if (!selectedGame) return;
+    if (!window.confirm('Delete notes for "' + selectedGame + '"?')) return;
+    var toDelete = selectedGame;
+    if (!draftIsNew && conn) {
+      conn.send({ t: 'notes.delete', game: toDelete });
+    }
+    delete serverNotes[toDelete];
+    selectedGame = '';
+    draftItems = [];
+    draftIsNew = false;
+    setDirty(false);
+    renderGameSelect();
+    renderNotesRows();
+  });
+
+  btnShowCard.addEventListener('click', function () {
+    if (!selectedGame || !conn) return;
+    var turnOn = cardGame !== selectedGame;
+    conn.send({ t: 'card', game: turnOn ? selectedGame : null });
+  });
+
+  // The stage also changes size when a banner appears, not only with the window.
+  new ResizeObserver(resize).observe(stageEl);
+  resize();
+  renderGameSelect();
+  renderNotesRows();
+
+  conn = Navi.connect('guide', {
+    onOpen: function () {
+      connected = true;
+      fatalError = false;
+      errorBanner.hidden = true;
+      setStatus(paused ? 'Paused by player' : 'Connected', paused ? 'warn' : 'ok');
+      updateStageMessage();
+      framePending = false;
+      scheduleNextFrame();
+    },
+    onState: function (msg) {
+      connected = true;
+      var wasPaused = paused;
+      paused = Boolean(msg.paused);
+      if (msg.screen && msg.screen.w > 0 && msg.screen.h > 0) {
+        screen = { w: msg.screen.w, h: msg.screen.h };
+        if (isOver && !customStream) syncStreamInputs();
+      }
+      cardGame = typeof msg.card === 'string' ? msg.card : null;
+      serverNotes = (msg.notes && typeof msg.notes === 'object') ? msg.notes : {};
+
+      if (paused) {
+        noFrameReason = 'paused';
+        revokeFrame();
+        stopFrameTimer();
+        setStatus('Paused by player', 'warn');
+      } else {
+        if (wasPaused) {
+          noFrameReason = null;
+          framePending = false;
+        }
+        setStatus(isOver ? 'Overlay mode' : 'Connected', 'ok');
+        scheduleNextFrame();
+      }
+
+      if (!notesDirty) {
+        if (!selectedGame && cardGame && Object.prototype.hasOwnProperty.call(serverNotes, cardGame)) {
+          selectedGame = cardGame;
+        }
+        if (selectedGame && Object.prototype.hasOwnProperty.call(serverNotes, selectedGame)) {
+          draftItems = cloneItems(serverNotes[selectedGame]);
+          draftIsNew = false;
+        } else if (selectedGame && !draftIsNew) {
+          selectedGame = '';
+          draftItems = [];
+        }
+        renderNotesRows();
+      }
+      renderGameSelect();
+      renderBg();
+      renderStrokes(performance.now());
+      updateStageMessage();
+    },
+    onStroke: function (msg) {
+      if (paused || !msg.id) return;
+      strokes.set(msg.id, { stroke: msg, updatedAt: performance.now() });
+      kickDraw();
+    },
+    onRemove: function (id) {
+      if (strokes.delete(id)) {
+        kickDraw();
+      }
+    },
+    onClear: function () {
+      strokes.clear();
+      myStrokeIds = [];
+      renderStrokes(performance.now());
+    },
+    onHelp: function () {
+      showHelp();
+    },
+    onFrame: function (blob) {
+      framePending = false;
+      noFrameReason = null;
+      if (isOver) return;
+      var url = URL.createObjectURL(blob);
+      var img = new Image();
+      img.onload = function () {
+        var old = currentBlobUrl;
+        currentBlobUrl = url;
+        currentImg = img;
+        if (old) URL.revokeObjectURL(old);
+        renderBg();
+        updateStageMessage();
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+      scheduleNextFrame();
+    },
+    onNoFrame: function (reason) {
+      framePending = false;
+      noFrameReason = reason || 'unavailable';
+      if (noFrameReason === 'paused') {
+        revokeFrame();
+        stopFrameTimer();
+      } else {
+        scheduleNextFrame();
+      }
+      updateStageMessage();
+    },
+    onError: function (message) {
+      fatalError = true;
+      connected = false;
+      stopFrameTimer();
+      framePending = false;
+      errorBanner.textContent = message === 'bad pairing link'
+        ? 'Bad pairing link — reopen the link shown on the player\'s PC.'
+        : message;
+      errorBanner.hidden = false;
+      setStatus(message, 'bad');
+      updateStageMessage();
+    },
+    onClose: function (info) {
+      connected = false;
+      framePending = false;
+      stopFrameTimer();
+      if (helpActive) {
+        document.title = '(HELP!) ' + BASE_TITLE;
+      }
+      if (!info || !info.fatal) {
+        setStatus('Disconnected — reconnecting…', 'warn');
+      }
+      updateStageMessage();
+    }
+  });
+})();

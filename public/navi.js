@@ -1,0 +1,516 @@
+(function (root) {
+  'use strict';
+
+  var STROKE_LIFE = 5000;
+  var FADE_MS = 1000;
+  var HINT_LIFE = 8000;
+  var MAX_PEN_POINTS = 500;
+  var TOKEN_KEY = 'navi.token';
+  var COLORS = ['#67e8f9', '#fde047', '#fb7185', '#ffffff'];
+  var HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+  function fit(outerW, outerH, innerW, innerH) {
+    if (
+      !Number.isFinite(outerW) || !Number.isFinite(outerH) ||
+      !Number.isFinite(innerW) || !Number.isFinite(innerH) ||
+      outerW <= 0 || outerH <= 0 || innerW <= 0 || innerH <= 0
+    ) {
+      return { x: 0, y: 0, w: 0, h: 0 };
+    }
+    var scale = Math.min(outerW / innerW, outerH / innerH);
+    var w = innerW * scale;
+    var h = innerH * scale;
+    return {
+      x: (outerW - w) / 2,
+      y: (outerH - h) / 2,
+      w: w,
+      h: h
+    };
+  }
+
+  function screenRect(viewW, viewH, stream, screen) {
+    if (!stream || !screen) return { x: 0, y: 0, w: 0, h: 0 };
+    var r1 = fit(viewW, viewH, stream.w, stream.h);
+    var r2 = fit(r1.w, r1.h, screen.w, screen.h);
+    return {
+      x: r1.x + r2.x,
+      y: r1.y + r2.y,
+      w: r2.w,
+      h: r2.h
+    };
+  }
+
+  function toScreen(px, py, viewW, viewH, stream, screen) {
+    var rect = screenRect(viewW, viewH, stream, screen);
+    if (rect.w <= 0 || rect.h <= 0) return null;
+    if (px < rect.x || px > rect.x + rect.w || py < rect.y || py > rect.y + rect.h) {
+      return null;
+    }
+    return [(px - rect.x) / rect.w, (py - rect.y) / rect.h];
+  }
+
+  function fromScreen(nx, ny, viewW, viewH, stream, screen) {
+    var rect = screenRect(viewW, viewH, stream, screen);
+    if (rect.w <= 0 || rect.h <= 0) return null;
+    return [rect.x + nx * rect.w, rect.y + ny * rect.h];
+  }
+
+  function round4(n) {
+    return Math.round(n * 10000) / 10000;
+  }
+
+  function thinPoints(points, maxPoints) {
+    var limit = maxPoints || MAX_PEN_POINTS;
+    if (!Array.isArray(points) || points.length === 0) return [];
+    if (points.length <= limit) return points;
+    if (limit <= 1) return [points[0]];
+    if (limit === 2) return [points[0], points[points.length - 1]];
+
+    // Compute cumulative arc length so resampling preserves the whole path shape.
+    var lengths = [0];
+    var total = 0;
+    for (var i = 1; i < points.length; i++) {
+      var dx = points[i][0] - points[i - 1][0];
+      var dy = points[i][1] - points[i - 1][1];
+      total += Math.hypot(dx, dy);
+      lengths.push(total);
+    }
+
+    var out = [points[0]];
+    if (total === 0) {
+      out.push(points[points.length - 1]);
+      return out;
+    }
+
+    var seg = 0;
+    var last = limit - 1;
+    for (var j = 1; j < last; j++) {
+      var target = (j / last) * total;
+      while (seg < lengths.length - 2 && lengths[seg + 1] < target) {
+        seg++;
+      }
+      var segStart = lengths[seg];
+      var segLen = lengths[seg + 1] - segStart;
+      var t = segLen > 0 ? (target - segStart) / segLen : 0;
+      var a = points[seg];
+      var b = points[seg + 1];
+      out.push([
+        round4(a[0] + (b[0] - a[0]) * t),
+        round4(a[1] + (b[1] - a[1]) * t)
+      ]);
+    }
+    out.push(points[points.length - 1]);
+    return out;
+  }
+
+  function alphaFor(stroke, age) {
+    if (!stroke) return 0;
+    if (stroke.pin) return 1;
+    if (age >= STROKE_LIFE) return 0;
+    if (age > STROKE_LIFE - FADE_MS) {
+      return Math.max(0, 1 - (age - (STROKE_LIFE - FADE_MS)) / FADE_MS);
+    }
+    return 1;
+  }
+
+  function reducedMotion() {
+    if (typeof root.matchMedia !== 'function') return false;
+    return root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function safeColor(color) {
+    return typeof color === 'string' && HEX_RE.test(color) ? color : COLORS[0];
+  }
+
+  function strokePair(ctx, drawPath, color, width) {
+    // Dark outline first so strokes stay legible over bright game scenes.
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(6, 12, 22, 0.86)';
+    ctx.lineWidth = width * 2.1;
+    ctx.beginPath();
+    drawPath();
+    ctx.stroke();
+
+    // Glowing coloured stroke on top.
+    ctx.shadowColor = color;
+    ctx.shadowBlur = width * 3.1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    drawPath();
+    ctx.stroke();
+  }
+
+  function drawDot(ctx, x, y, color, width) {
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = 'rgba(6, 12, 22, 0.86)';
+    ctx.beginPath();
+    ctx.arc(x, y, width * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowColor = color;
+    ctx.shadowBlur = width * 3;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, width * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPing(ctx, x, y, color, base, age, still) {
+    var orbR = Math.max(7, Math.min(16, base * 2.1));
+
+    if (still) {
+      strokePair(ctx, function () {
+        ctx.arc(x, y, orbR * 2.2, 0, Math.PI * 2);
+      }, color, Math.max(2, base * 0.65));
+    } else {
+      for (var i = 0; i < 2; i++) {
+        var phase = ((age / 1150) + i * 0.5) % 1;
+        var ringR = orbR * (0.9 + phase * 4.4);
+        var ringAlpha = (1 - phase) * (1 - phase * 0.45);
+        ctx.save();
+        ctx.globalAlpha *= ringAlpha;
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = 'rgba(6, 12, 22, 0.65)';
+        ctx.lineWidth = Math.max(3, base * 1.35);
+        ctx.beginPath();
+        ctx.arc(x, y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.shadowColor = color;
+        ctx.shadowBlur = base * 2.8;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(2, base * 0.65);
+        ctx.beginPath();
+        ctx.arc(x, y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    var pulse = still ? 1 : 1 + 0.14 * Math.sin(age / 140);
+    var r = orbR * pulse;
+
+    // Subtle dark halo behind the orb for contrast over bright backgrounds.
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = 'rgba(6, 12, 22, 0.55)';
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft glowing aura.
+    var grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r * 2.1);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.28, color);
+    grad.addColorStop(0.62, 'rgba(224, 242, 254, 0.25)');
+    grad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp luminous core.
+    ctx.shadowColor = color;
+    ctx.shadowBlur = r * 2.2;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Delicate rotating sparkle points (original geometric accent).
+    var rot = still ? Math.PI / 4 : age / 700;
+    var sparkR = r * 1.55;
+    ctx.shadowBlur = base * 1.8;
+    ctx.fillStyle = '#ffffff';
+    for (var s = 0; s < 4; s++) {
+      var a = rot + s * (Math.PI / 2);
+      var sx = x + Math.cos(a) * sparkR;
+      var sy = y + Math.sin(a) * sparkR;
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(1.6, base * 0.36), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function draw(ctx, stroke, rect, age) {
+    if (!ctx || !stroke || !rect || rect.w <= 0 || rect.h <= 0) return false;
+    var pts = stroke.points;
+    if (!Array.isArray(pts) || pts.length === 0) return false;
+    var alpha = alphaFor(stroke, age || 0);
+    if (alpha <= 0) return false;
+
+    var color = safeColor(stroke.color);
+    var base = Math.max(3, Math.min(7, Math.hypot(rect.w, rect.h) * 0.0032));
+    var px = function (p) { return rect.x + p[0] * rect.w; };
+    var py = function (p) { return rect.y + p[1] * rect.h; };
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (stroke.kind === 'ping') {
+      drawPing(ctx, px(pts[0]), py(pts[0]), color, base, Math.max(0, age || 0), reducedMotion());
+    } else if (stroke.kind === 'circle') {
+      var cx = px(pts[0]);
+      var cy = py(pts[0]);
+      var edge = pts[1] || pts[0];
+      var r = Math.hypot(px(edge) - cx, py(edge) - cy);
+      if (r < 2) {
+        drawDot(ctx, cx, cy, color, base);
+      } else {
+        strokePair(ctx, function () {
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        }, color, base);
+      }
+    } else if (stroke.kind === 'arrow') {
+      var x1 = px(pts[0]);
+      var y1 = py(pts[0]);
+      var head = pts[1] || pts[0];
+      var x2 = px(head);
+      var y2 = py(head);
+      var len = Math.hypot(x2 - x1, y2 - y1);
+      if (len < 3) {
+        drawDot(ctx, x1, y1, color, base);
+      } else {
+        var ang = Math.atan2(y2 - y1, x2 - x1);
+        var hl = Math.min(len * 0.72, Math.max(14, Math.min(38, len * 0.28)));
+        var wx1 = x2 - hl * Math.cos(ang - 0.5);
+        var wy1 = y2 - hl * Math.sin(ang - 0.5);
+        var wx2 = x2 - hl * Math.cos(ang + 0.5);
+        var wy2 = y2 - hl * Math.sin(ang + 0.5);
+        strokePair(ctx, function () {
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.moveTo(wx1, wy1);
+          ctx.lineTo(x2, y2);
+          ctx.lineTo(wx2, wy2);
+        }, color, base);
+      }
+    } else {
+      if (pts.length === 1) {
+        drawDot(ctx, px(pts[0]), py(pts[0]), color, base);
+      } else {
+        strokePair(ctx, function () {
+          ctx.moveTo(px(pts[0]), py(pts[0]));
+          if (pts.length === 2) {
+            ctx.lineTo(px(pts[1]), py(pts[1]));
+          } else {
+            for (var i = 1; i < pts.length - 1; i++) {
+              var mx = (px(pts[i]) + px(pts[i + 1])) / 2;
+              var my = (py(pts[i]) + py(pts[i + 1])) / 2;
+              ctx.quadraticCurveTo(px(pts[i]), py(pts[i]), mx, my);
+            }
+            var lastPt = pts[pts.length - 1];
+            ctx.lineTo(px(lastPt), py(lastPt));
+          }
+        }, color, base);
+      }
+    }
+
+    ctx.restore();
+    return true;
+  }
+
+  function fillKeycaps(el, text) {
+    while (el.firstChild) el.removeChild(el.firstChild);
+    var src = String(text == null ? '' : text);
+    var re = /\[([^\[\]]{1,24})\]/g;
+    var pos = 0;
+    var match;
+    while ((match = re.exec(src)) !== null) {
+      if (match.index > pos) {
+        el.appendChild(document.createTextNode(src.slice(pos, match.index)));
+      }
+      var label = match[1].replace(/^(pad|ps|key):/i, '').trim(); // device marks are for keys.js
+      if (label) {
+        var kbd = document.createElement('kbd');
+        kbd.className = 'keycap';
+        kbd.textContent = label;
+        el.appendChild(kbd);
+      } else {
+        el.appendChild(document.createTextNode(match[0]));
+      }
+      pos = match.index + match[0].length;
+    }
+    if (pos < src.length) {
+      el.appendChild(document.createTextNode(src.slice(pos)));
+    }
+  }
+
+  function readToken() {
+    var hash = (root.location && root.location.hash) ? root.location.hash.replace(/^#/, '').trim() : '';
+    if (hash) {
+      try {
+        if (root.localStorage) root.localStorage.setItem(TOKEN_KEY, hash);
+      } catch (_) {}
+      return hash;
+    }
+    try {
+      if (root.localStorage) return root.localStorage.getItem(TOKEN_KEY) || '';
+    } catch (_) {}
+    return '';
+  }
+
+  function connect(role, handlers) {
+    var h = handlers || {};
+    var token = readToken();
+    var ws = null;
+    var retryTimer = null;
+    var retryMs = 600;
+    var stopped = false;
+
+    function clearRetry() {
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    }
+
+    function failAuth() {
+      stopped = true;
+      clearRetry();
+      if (h.onError) h.onError('bad pairing link');
+      if (h.onClose) h.onClose({ code: 4001, fatal: true, reason: 'bad pairing link' });
+    }
+
+    function scheduleReconnect() {
+      if (stopped) return;
+      clearRetry();
+      retryTimer = setTimeout(function () {
+        retryTimer = null;
+        open();
+      }, retryMs);
+      retryMs = Math.min(5000, Math.round(retryMs * 1.6));
+    }
+
+    function open() {
+      if (stopped) return;
+      if (!token) {
+        failAuth();
+        return;
+      }
+      var proto = (root.location && root.location.protocol === 'https:') ? 'wss://' : 'ws://';
+      var host = root.location ? root.location.host : '';
+      try {
+        ws = new root.WebSocket(proto + host + '/ws');
+      } catch (_) {
+        if (h.onClose) h.onClose({ code: 0, fatal: false });
+        scheduleReconnect();
+        return;
+      }
+      ws.binaryType = 'blob';
+
+      ws.addEventListener('open', function () {
+        retryMs = 600;
+        try {
+          ws.send(JSON.stringify({ t: 'hello', token: token, role: role }));
+        } catch (_) {}
+        if (h.onOpen) h.onOpen();
+      });
+
+      ws.addEventListener('message', function (ev) {
+        if (typeof ev.data !== 'string') {
+          if (h.onFrame) h.onFrame(ev.data);
+          return;
+        }
+        var msg;
+        try {
+          msg = JSON.parse(ev.data);
+        } catch (_) {
+          return;
+        }
+        if (!msg || typeof msg.t !== 'string') return;
+        switch (msg.t) {
+          case 'state': if (h.onState) h.onState(msg); break;
+          case 'stroke': if (h.onStroke) h.onStroke(msg); break;
+          case 'remove': if (h.onRemove) h.onRemove(msg.id); break;
+          case 'clear': if (h.onClear) h.onClear(); break;
+          case 'say': if (h.onSay) h.onSay(msg); break;
+          case 'help': if (h.onHelp) h.onHelp(); break;
+          case 'noframe': if (h.onNoFrame) h.onNoFrame(msg.reason); break;
+        }
+      });
+
+      ws.addEventListener('close', function (ev) {
+        ws = null;
+        if (ev && ev.code === 4001) {
+          failAuth();
+          return;
+        }
+        if (h.onClose) h.onClose({ code: ev ? ev.code : 0, fatal: false });
+        scheduleReconnect();
+      });
+    }
+
+    function onHashChange() {
+      var next = readToken();
+      if (!next || next === token) return;
+      token = next;
+      stopped = false;
+      retryMs = 600;
+      clearRetry();
+      if (ws) {
+        try { ws.close(); } catch (_) {}
+        ws = null;
+      }
+      open();
+    }
+
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('hashchange', onHashChange);
+    }
+
+    open();
+
+    return {
+      send: function (obj) {
+        if (!ws || ws.readyState !== 1) return false;
+        try {
+          ws.send(JSON.stringify(obj));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+      close: function () {
+        stopped = true;
+        clearRetry();
+        if (typeof root.removeEventListener === 'function') {
+          root.removeEventListener('hashchange', onHashChange);
+        }
+        if (ws) {
+          try { ws.close(); } catch (_) {}
+          ws = null;
+        }
+      }
+    };
+  }
+
+  var Navi = {
+    STROKE_LIFE: STROKE_LIFE,
+    FADE_MS: FADE_MS,
+    HINT_LIFE: HINT_LIFE,
+    MAX_PEN_POINTS: MAX_PEN_POINTS,
+    COLORS: COLORS,
+    fit: fit,
+    screenRect: screenRect,
+    toScreen: toScreen,
+    fromScreen: fromScreen,
+    thinPoints: thinPoints,
+    alphaFor: alphaFor,
+    reducedMotion: reducedMotion,
+    draw: draw,
+    fillKeycaps: fillKeycaps,
+    connect: connect
+  };
+
+  root.Navi = Navi;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = Navi;
+  }
+})(globalThis);

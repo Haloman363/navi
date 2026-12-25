@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Navi Guide</title>
+  <link rel="stylesheet" href="/guide.css">
+  <link rel="stylesheet" href="/keys.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="logo" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18.2 8.1A7.3 7.3 0 1 0 19.1 13.7" fill="none" stroke="#fde047" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="12" cy="12" r="3.4" fill="#e0fbff" />
+          <circle cx="19.6" cy="4.9" r="1.4" fill="#67e8f9" />
+        </svg>
+        <span class="brand-name">Navi</span>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite">Connecting…</div>
+
+      <div class="topbar-actions">
+        <button id="btn-stream" type="button" class="chip-btn" aria-pressed="false" aria-controls="stream-panel" hidden>Stream</button>
+        <button id="btn-keys" type="button" class="chip-btn" aria-pressed="false" aria-controls="keys-panel">Buttons</button>
+        <button id="btn-notes" type="button" class="chip-btn" aria-pressed="false" aria-controls="notes-panel">Notes</button>
+        <button id="btn-exit" type="button" class="chip-btn" hidden>Exit</button>
+      </div>
+    </header>
+
+    <div id="help-banner" class="help-banner" role="alert" hidden>
+      <span class="help-text">Player asked for help!</span>
+      <button id="btn-help-dismiss" type="button" class="help-dismiss">Got it</button>
+    </div>
+
+    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+    <section id="stream-panel" class="popover-panel" aria-label="Stream size settings" hidden>
+      <div class="panel-header">
+        <h2 class="panel-title">Stream size</h2>
+        <button id="btn-stream-close" type="button" class="icon-btn" aria-label="Close stream settings">×</button>
+      </div>
+      <p class="panel-note">Match Moonlight's stream resolution when the aspect differs from the player's screen.</p>
+      <div class="stream-grid">
+        <label class="field-label" for="stream-preset">Preset</label>
+        <select id="stream-preset" class="input">
+          <option value="auto">Same as player</option>
+          <option value="1280x720">1280 × 720 (16:9)</option>
+          <option value="1920x1080">1920 × 1080 (16:9)</option>
+          <option value="1920x1200">1920 × 1200 (16:10)</option>
+          <option value="2560x1440">2560 × 1440 (16:9)</option>
+          <option value="3440x1440">3440 × 1440 (21:9)</option>
+          <option value="3840x2160">3840 × 2160 (16:9)</option>
+          <option value="custom">Custom</option>
+        </select>
+        <div class="stream-custom">
+          <label class="field-label" for="stream-w">W</label>
+          <input id="stream-w" type="number" class="input" min="160" max="7680" step="1" inputmode="numeric">
+          <span aria-hidden="true">×</span>
+          <label class="field-label" for="stream-h">H</label>
+          <input id="stream-h" type="number" class="input" min="120" max="4320" step="1" inputmode="numeric">
+          <button id="btn-stream-apply" type="button" class="btn-primary">Apply</button>
+        </div>
+      </div>
+    </section>
+
+    <main id="stage" class="stage">
+      <canvas id="bg-canvas" class="stage-canvas" aria-hidden="true"></canvas>
+      <canvas id="draw-canvas" class="stage-canvas draw-canvas" aria-label="Drawing canvas"></canvas>
+      <div id="stage-message" class="stage-message" aria-live="polite" hidden></div>
+    </main>
+
+    <aside id="keys-panel" class="notes-panel keys-picker" aria-label="Show a button" hidden>
+      <div class="panel-header">
+        <h2 class="panel-title">Show a button</h2>
+        <button id="btn-keys-close" type="button" class="icon-btn" aria-label="Close buttons">×</button>
+      </div>
+      <label class="field-label" for="keys-device">They are using</label>
+      <select id="keys-device" class="input">
+        <option value="pad">Xbox controller</option>
+        <option value="ps">PlayStation controller</option>
+        <option value="key">Keyboard and mouse</option>
+      </select>
+      <p class="panel-note">Tap one to light it up on their screen. Type a hint first to send words with it.</p>
+      <div id="keys-pick" class="keys-scroll"></div>
+    </aside>
+
+    <aside id="notes-panel" class="notes-panel" aria-label="Control notes" hidden>
+      <div class="panel-header">
+        <h2 class="panel-title">Notes</h2>
+        <span id="notes-dirty" class="dirty-badge" hidden>Unsaved</span>
+        <button id="btn-notes-close" type="button" class="icon-btn" aria-label="Close notes">×</button>
+      </div>
+
+      <div class="notes-game-bar">
+        <label class="sr-only" for="game-select">Choose game</label>
+        <select id="game-select" class="input"></select>
+        <button id="btn-delete-game" type="button" class="btn-danger" aria-label="Delete game">Delete</button>
+      </div>
+
+      <form id="add-game-form" class="add-game-form">
+        <label class="sr-only" for="new-game-input">New game name</label>
+        <input id="new-game-input" type="text" class="input" maxlength="80" placeholder="Add game name…">
+        <button type="submit" class="btn-secondary">Add</button>
+      </form>
+
+      <div class="card-toggle-row">
+        <button id="btn-show-card" type="button" class="btn-toggle" aria-pressed="false">Show on their screen</button>
+      </div>
+
+      <ul id="notes-list" class="notes-list"></ul>
+
+      <div class="notes-footer">
+        <button id="btn-add-row" type="button" class="btn-secondary">+ Row</button>
+        <button id="btn-save-notes" type="button" class="btn-primary">Save</button>
+      </div>
+    </aside>
+
+    <footer class="dock" aria-label="Guide controls">
+      <form id="hint-form" class="hint-form">
+        <label class="sr-only" for="hint-input">Hint for player</label>
+        <input id="hint-input" type="text" class="input hint-input" maxlength="200" placeholder="Hint… e.g. [R3] crouch" autocomplete="off">
+        <button id="btn-send-hint" type="submit" class="btn-primary hint-send">Send</button>
+      </form>
+
+      <div class="toolbar">
+        <div class="tool-group" role="group" aria-label="Drawing tools">
+          <button type="button" class="tool-btn" data-tool="ping" aria-pressed="false" aria-label="Ping tool">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+              <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8" />
+            </svg>
+            <span>Ping</span>
+          </button>
+          <button type="button" class="tool-btn" data-tool="pen" aria-pressed="true" aria-label="Pen tool">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20l4.2-1 9.8-9.8-3.2-3.2L5 15.8 4 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            </svg>
+            <span>Pen</span>
+          </button>
+          <button type="button" class="tool-btn" data-tool="circle" aria-pressed="false" aria-label="Circle tool">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+            <span>Circle</span>
+          </button>
+          <button type="button" class="tool-btn" data-tool="arrow" aria-pressed="false" aria-label="Arrow tool">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 19L19 5M19 5h-7M19 5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Arrow</span>
+          </button>
+          <button id="btn-pin" type="button" class="tool-btn" aria-pressed="false" aria-label="Pin strokes">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 17v4M8 4h8l-1 6 3 4H6l3-4-1-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
+            </svg>
+            <span>Pin</span>
+          </button>
+          <button id="btn-undo" type="button" class="tool-btn" aria-label="Undo last stroke">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Undo</span>
+          </button>
+          <button id="btn-clear" type="button" class="tool-btn tool-danger" aria-label="Clear all strokes">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span>Clear</span>
+          </button>
+        </div>
+
+        <div class="color-group" role="group" aria-label="Stroke color">
+          <button type="button" class="color-btn color-cyan" data-color="#67e8f9" aria-pressed="true" aria-label="Cyan color"><span class="swatch"></span></button>
+          <button type="button" class="color-btn color-yellow" data-color="#fde047" aria-pressed="false" aria-label="Yellow color"><span class="swatch"></span></button>
+          <button type="button" class="color-btn color-rose" data-color="#fb7185" aria-pressed="false" aria-label="Coral color"><span class="swatch"></span></button>
+          <button type="button" class="color-btn color-white" data-color="#ffffff" aria-pressed="false" aria-label="White color"><span class="swatch"></span></button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/navi.js"></script>
+  <script src="/keys.js"></script>
+  <script src="/guide.js"></script>
+</body>
+</html>
