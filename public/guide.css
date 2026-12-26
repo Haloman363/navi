@@ -478,7 +478,7 @@ html.is-over .dock {
   right: max(8px, env(safe-area-inset-right));
   left: max(8px, env(safe-area-inset-left));
   top: calc(max(6px, env(safe-area-inset-top)) + 58px);
-  max-height: calc(100dvh - 150px);
+  max-height: calc(100dvh - 76px - var(--dock, 150px));
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -783,8 +783,124 @@ html.is-over .status.ok {
   display: none;
 }
 
-@media (max-width: 1260px) {
+@media (max-width: 1640px) {
   html.is-over .topbar {
     top: 128px;
+  }
+
+  html.is-over :is(.notes-panel, .popover-panel) {
+    top: 192px;
+    max-height: calc(100dvh - 204px);
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--dock, 150px) + 12px);
+  width: max-content;
+  pointer-events: none;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  padding: 10px 20px;
+  border: 2px solid var(--accent);
+  border-radius: 99px;
+  background: var(--bg);
+  font-weight: 800;
+  z-index: 45;
+}
+
+html.is-over .notes-panel {
+  max-height: calc(100dvh - 150px);
+}
+
+html.is-over .toast {
+  top: 200px;
+  bottom: auto;
+}
+
+.more-panel h3 {
+  margin: 8px 0 -4px;
+  font: 700 19px/1.1 var(--title);
+  color: var(--accent);
+}
+
+.pair {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.pair > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pair .input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.cheers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.file-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.file-btn:focus-within {
+  outline: 2px solid #fdf6d8;
+  outline-offset: 2px;
+}
+
+.quest-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quest-row label {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.quest-row input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+}
+
+.quest-row .done {
+  opacity: .65;
+  text-decoration: line-through;
+}
+
+/* Four buttons fit a phone once the name is left to the picture */
+@media (max-width: 520px) {
+  .brand-name {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+  }
+
+  .chip-btn {
+    padding: 0 8px;
   }
 }

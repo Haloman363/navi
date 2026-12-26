@@ -223,3 +223,9 @@ test('connect sends hello first and stops retrying on close code 4001', () => {
     globalThis.localStorage = origLocalStorage;
   }
 });
+
+test('View with a D-pad direction is a reply, either alone is not', () => {
+  const press = (...on) => Navi.padReply(Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i) })));
+  assert.deepEqual([press(8, 12), press(8, 15), press(8, 13), press(8, 14)], ['ok', 'again', 'where', 'help']);
+  assert.deepEqual([press(8), press(12), press(), Navi.padReply([])], [null, null, null, null]);
+});

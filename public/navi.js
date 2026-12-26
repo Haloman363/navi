@@ -198,6 +198,55 @@
     return [Math.max(rect.x + 30, at[0] - gap), Math.max(rect.y + 34, at[1] - gap)];
   }
 
+  // Pressing View and a D-pad direction answers the guide. Takes a standard gamepad's buttons.
+  function padReply(buttons) {
+    var down = function (i) { return Boolean(buttons[i] && buttons[i].pressed); };
+    if (!down(8)) return null;
+    return down(12) ? 'ok' : down(15) ? 'again' : down(13) ? 'where' : down(14) ? 'help' : null;
+  }
+
+  // Short tones made here, so there are no sound files.
+  var audio = null, lastTone = 0;
+  function play(sound) {
+    var notes = { chime: [1319, 1760], bell: [988] }[sound];
+    var now = Date.now();
+    if (!notes || now - lastTone < 400 || !root.AudioContext) return;
+    lastTone = now;
+    audio = audio || new root.AudioContext();
+    if (audio.state === 'suspended') audio.resume();
+    notes.forEach(function (freq, i) {
+      [1, 2.76].forEach(function (partial, p) {
+        var osc = audio.createOscillator(), gain = audio.createGain();
+        var at = audio.currentTime + i * 0.09, end = at + (sound === 'bell' ? 1.1 : 0.45) / (p + 1);
+        osc.frequency.value = freq * partial;
+        gain.gain.setValueAtTime(p ? 0.02 : 0.07, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(at);
+        osc.stop(end);
+      });
+    });
+  }
+
+  var CHEER_LIFE = 3200;
+  function cheer(parent, text) {
+    var box = document.createElement('div');
+    box.className = 'cheer';
+    for (var i = 0; i < 28; i++) {
+      var spark = document.createElement('i');
+      var angle = i / 28 * Math.PI * 2, far = 16 + Math.random() * 22;
+      spark.style.setProperty('--dx', (Math.cos(angle) * far).toFixed(1) + 'cqw');
+      spark.style.setProperty('--dy', (Math.sin(angle) * far * 0.6).toFixed(1) + 'cqw');
+      spark.style.animationDelay = (Math.random() * 0.35).toFixed(2) + 's';
+      box.appendChild(spark);
+    }
+    var words = document.createElement('b');
+    words.textContent = text;
+    box.appendChild(words);
+    parent.appendChild(box);
+    setTimeout(function () { box.remove(); }, CHEER_LIFE);
+  }
+
   function fairy(parent) {
     var box = document.createElement('div');
     box.className = 'fairy gone';
@@ -207,6 +256,8 @@
     img.src = 'fairy.svg';
     img.alt = '';
     box.appendChild(img);
+    var tag = document.createElement('b');
+    box.appendChild(tag);
     parent.appendChild(box);
     function set(x, y) {
       box.style.setProperty('--x', x + 'px');
@@ -223,7 +274,13 @@
         }
         set(x, y);
       },
-      hide: function () { box.classList.add('gone'); }
+      hide: function () { box.classList.add('gone'); },
+      style: function (color, trail, name) {
+        box.dataset.color = color || 'blue';
+        box.dataset.trail = trail || 'sparks';
+        tag.textContent = name || '';
+      },
+      remove: function () { box.remove(); }
     };
   }
 
@@ -413,6 +470,11 @@
           case 'remove': if (h.onRemove) h.onRemove(msg.id); break;
           case 'clear': if (h.onClear) h.onClear(); break;
           case 'say': if (h.onSay) h.onSay(msg); break;
+          case 'cheer': if (h.onCheer) h.onCheer(msg); break;
+          case 'picture': if (h.onPicture) h.onPicture(msg); break;
+          case 'picture.hide': if (h.onPicture) h.onPicture(null); break;
+          case 'reply': if (h.onReply) h.onReply(msg.kind); break;
+          case 'saved': if (h.onSaved) h.onSaved(msg.ok); break;
           case 'help': if (h.onHelp) h.onHelp(); break;
           case 'noframe': if (h.onNoFrame) h.onNoFrame(msg.reason); break;
         }
@@ -489,6 +551,10 @@
     draw: draw,
     perch: perch,
     fairy: fairy,
+    padReply: padReply,
+    play: play,
+    cheer: cheer,
+    CHEER_LIFE: CHEER_LIFE,
     fillKeycaps: fillKeycaps,
     connect: connect
   };

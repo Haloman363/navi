@@ -13,16 +13,19 @@ const {
   globalShortcut,
   Menu,
   screen,
+  shell,
   Tray,
 } = require('electron');
 const QRCode = require('qrcode');
-const { createServer } = require('./server');
+const { createServer, CHOICES } = require('./server');
+const { addToJournal } = require('./journal');
 
 const guideFlagIdx = process.argv.indexOf('--guide');
 const isGuideMode = guideFlagIdx !== -1;
 
 if (!isGuideMode && process.platform === 'linux') {
   app.commandLine.appendSwitch('ozone-platform', 'x11');
+  app.commandLine.appendSwitch('enable-speech-dispatcher'); // spoken hints
 }
 
 function escapeHtml(str) {
@@ -117,13 +120,13 @@ function primaryScreenSize() {
   return { w: width, h: height };
 }
 
-async function getFrame() {
+async function getFrame(maxWidth = 1280, quality = 70) {
   try {
     const display = screen.getPrimaryDisplay();
     const scale = display.scaleFactor || 1;
     const fullW = Math.max(1, Math.round(display.bounds.width * scale));
     const fullH = Math.max(1, Math.round(display.bounds.height * scale));
-    const targetW = Math.min(1280, fullW);
+    const targetW = Math.min(maxWidth, fullW);
     const targetH = Math.max(1, Math.round((fullH * targetW) / fullW));
 
     const sources = await desktopCapturer.getSources({
@@ -138,12 +141,25 @@ async function getFrame() {
     const thumb = match.thumbnail;
     if (!thumb || thumb.isEmpty()) return null;
 
-    const buf = thumb.toJPEG(70);
+    const buf = thumb.toJPEG(quality);
     return buf && buf.length > 0 ? buf : null;
   } catch (err) {
     console.warn('Screen capture unavailable:', err && err.message ? err.message : err);
     return null;
   }
+}
+
+// Fetches a newer release in the background and installs it when Navi closes.
+// Only at start, so a download never competes with a game or its stream hours later.
+function checkForUpdates(onReady) {
+  if (!app.isPackaged) return;
+  // The portable .exe and unpacked builds have nothing to install over.
+  if (process.env.PORTABLE_EXECUTABLE_DIR || (process.platform === 'linux' && !process.env.APPIMAGE)) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.allowPrerelease = true; // every release so far is a preview
+  autoUpdater.on('error', (err) => console.warn('Update check failed:', err && err.message));
+  autoUpdater.on('update-downloaded', (info) => onReady(info.version, () => autoUpdater.quitAndInstall()));
+  autoUpdater.checkForUpdates().catch(() => {}); // reported by 'error'
 }
 
 function runGuideMode() {
@@ -310,6 +326,7 @@ function runGuideMode() {
   });
 
   app.whenReady().then(() => {
+    checkForUpdates(() => {});
     if (rawArg !== null) {
       const parsed = parsePairingLink(rawArg);
       if (!parsed) {
@@ -342,10 +359,47 @@ function runHostMode() {
   let pairWin = null;
   let tray = null;
   let shuttingDown = false;
+  let update = null; // { version, install }
+  const journalDir = () => path.join(app.getPath('pictures'), 'Navi Journal');
+
+  async function saveMoment({ text, game }) {
+    const jpeg = await getFrame(Infinity, 90);
+    if (!jpeg) return false;
+    addToJournal(journalDir(), { jpeg, text, game });
+    return true;
+  }
+
+  function openJournal() {
+    const index = path.join(journalDir(), 'index.html');
+    if (fs.existsSync(index)) shell.openPath(index);
+    else dialog.showMessageBox({ title: 'Navi', message: 'The adventure journal is empty.', detail: 'Press Ctrl+Alt+J during a game to save the first moment.' });
+  }
+
+  // A menu of radio buttons for one setting.
+  function choose(label, name) {
+    return {
+      label,
+      submenu: CHOICES[name].map((value) => ({
+        label: value[0].toUpperCase() + value.slice(1),
+        type: 'radio',
+        checked: server.settings[name] === value,
+        click: () => server && server.setSettings({ [name]: value }),
+      })),
+    };
+  }
+
+  function toggle(label, name) {
+    return {
+      label,
+      type: 'checkbox',
+      checked: server.settings[name],
+      click: (item) => server && server.setSettings({ [name]: item.checked }),
+    };
+  }
 
   function updateTrayMenu() {
-    if (!tray) return;
-    const paused = server ? server.paused : false;
+    if (!tray || !server) return;
+    const paused = server.paused;
     const menu = Menu.buildFromTemplate([
       {
         label: 'Pair a device',
@@ -359,6 +413,23 @@ function runHostMode() {
           updateTrayMenu();
         },
       },
+      { type: 'separator' },
+      { label: 'Ask for help (Ctrl+Alt+H)', click: () => server && server.help() },
+      { label: 'Got it (Ctrl+Alt+G)', click: () => server && server.reply('ok') },
+      { label: 'Show me again (Ctrl+Alt+A)', click: () => server && server.reply('again') },
+      { label: 'Where? (Ctrl+Alt+W)', click: () => server && server.reply('where') },
+      { type: 'separator' },
+      { label: 'Save this moment (Ctrl+Alt+J)', click: () => server && server.keepMoment() },
+      { label: 'Open adventure journal', click: openJournal },
+      { type: 'separator' },
+      {
+        label: 'Fairy',
+        submenu: [choose('Colour', 'color'), choose('Trail', 'trail'), choose('Sound', 'sound')],
+      },
+      toggle('Read hints aloud', 'voice'),
+      toggle('Reply with the controller (View + D-pad)', 'pad'),
+      toggle('Update automatically', 'updates'),
+      ...(update ? [{ label: `Restart to update to ${update.version}`, click: update.install }] : []),
       { type: 'separator' },
       {
         label: 'Quit',
@@ -510,6 +581,10 @@ function runHostMode() {
   function registerShortcuts() {
     const bindings = [
       ['CommandOrControl+Alt+H', () => server && server.help()],
+      ['CommandOrControl+Alt+G', () => server && server.reply('ok')],
+      ['CommandOrControl+Alt+A', () => server && server.reply('again')],
+      ['CommandOrControl+Alt+W', () => server && server.reply('where')],
+      ['CommandOrControl+Alt+J', () => server && server.keepMoment()],
       [
         'CommandOrControl+Alt+N',
         () => {
@@ -558,7 +633,8 @@ function runHostMode() {
     try {
       server = await createServer({
         dataDir: userData,
-        getFrame,
+        getFrame: () => getFrame(),
+        saveMoment,
         screen: primaryScreenSize(),
       });
     } catch (err) {
@@ -573,6 +649,13 @@ function runHostMode() {
 
     createOverlay();
     registerShortcuts();
+    server.on('settings', updateTrayMenu);
+    if (server.settings.updates) {
+      checkForUpdates((version, install) => {
+        update = { version, install };
+        updateTrayMenu();
+      });
+    }
 
     try {
       tray = new Tray(path.join(__dirname, '..', 'public', 'tray.png'));

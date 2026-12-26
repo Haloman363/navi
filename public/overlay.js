@@ -20,7 +20,39 @@
   var viewW = 1;
   var viewH = 1;
   var conn = null;
-  var fairy = Navi.fairy(document.body);
+  var questsEl = document.getElementById('quests');
+  var questListEl = document.getElementById('quest-list');
+  var pictureEl = document.getElementById('picture');
+  var toastEl = document.getElementById('toast');
+  var pictureTimer = null;
+  var toastTimer = null;
+  var cheersUntil = 0;
+
+  var settings = {};
+  var guides = [];
+  var quests = null;
+  var fairies = new Map(); // one for each guide, and 0 for a guide who has left
+  var hintBy = 0;
+  var lastHint = null;
+  var recent = []; // latest marks, for "Show me again"
+  var PICTURE_LIFE = 12000;
+
+  function guideOf(by) {
+    return guides.find(function (g) { return g.id === by; }) || null;
+  }
+
+  function nameOf(by) {
+    var guide = guideOf(by);
+    return guide && guides.length > 1 ? guide.name : '';
+  }
+
+  function fairyOf(by) {
+    var guide = guideOf(by), id = guide ? by : 0;
+    if (!fairies.has(id)) fairies.set(id, Navi.fairy(document.body));
+    var fairy = fairies.get(id);
+    fairy.style(guide ? guide.color : settings.color, settings.trail, nameOf(by));
+    return fairy;
+  }
 
   function resize() {
     var dpr = window.devicePixelRatio || 1;
@@ -37,28 +69,30 @@
   }
 
   function syncVisible() {
-    var on = strokes.size > 0 || hasHint || hasCard();
+    var on = strokes.size > 0 || hasHint || hasCard() || !questsEl.hidden || !pictureEl.hidden || !toastEl.hidden || cheersUntil > Date.now();
     if (on !== lastVisible) {
       lastVisible = on;
       if (conn) conn.send({ t: 'visible', on: on });
     }
   }
 
-  // The fairy goes to the newest mark, else to the corner of the hint box.
+  // Each fairy goes to its guide's newest mark, else to the corner of their hint.
   function moveFairy() {
-    var newest = null;
-    strokes.forEach(function (entry) {
-      if (!newest || entry.updatedAt >= newest.updatedAt) newest = entry;
-    });
-    if (newest) {
-      var spot = Navi.perch(newest.stroke, { x: 0, y: 0, w: viewW, h: viewH });
-      fairy.go(spot[0], spot[1]);
-    } else if (hasHint) {
+    var spots = new Map();
+    if (hasHint) {
       var box = hintEl.getBoundingClientRect();
-      fairy.go(box.left + 6, box.top + 2);
-    } else {
-      fairy.hide();
+      spots.set(fairyOf(hintBy), { at: -1, x: box.left + 6, y: box.top + 2 });
     }
+    strokes.forEach(function (entry) {
+      var fairy = fairyOf(entry.stroke.by), spot = spots.get(fairy);
+      if (spot && spot.at > entry.updatedAt) return;
+      var p = Navi.perch(entry.stroke, { x: 0, y: 0, w: viewW, h: viewH });
+      spots.set(fairy, { at: entry.updatedAt, x: p[0], y: p[1] });
+    });
+    fairies.forEach(function (fairy) {
+      var spot = spots.get(fairy);
+      if (spot) fairy.go(spot.x, spot.y); else fairy.hide();
+    });
   }
 
   function stopRaf() {
@@ -127,12 +161,13 @@
     syncVisible();
   }
 
-  function showHint(text) {
+  function showHint(text, by) {
     if (typeof text !== 'string' || !text.trim()) return;
     if (hintTimer !== null) clearTimeout(hintTimer);
     if (hintFadeTimer !== null) clearTimeout(hintFadeTimer);
 
-    Keys.dialog(hintEl, text);
+    hintBy = by || 0;
+    Keys.dialog(hintEl, text, nameOf(by));
     hintEl.classList.remove('fading');
     hintEl.hidden = false;
     hasHint = true;
@@ -149,6 +184,83 @@
       clearHint();
     }, Navi.HINT_LIFE);
   }
+
+  function toast(text) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    syncVisible();
+    toastTimer = setTimeout(function () { toastEl.hidden = true; syncVisible(); }, 2500);
+  }
+
+  function hidePicture() {
+    clearTimeout(pictureTimer);
+    pictureEl.hidden = true;
+    pictureEl.firstElementChild.removeAttribute('src');
+    syncVisible();
+  }
+
+  function speak(text) {
+    if (!settings.voice || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(Keys.spoken(text)));
+  }
+
+  function celebrate(text) {
+    Navi.cheer(document.body, text);
+    cheersUntil = Date.now() + Navi.CHEER_LIFE;
+    syncVisible();
+    setTimeout(syncVisible, Navi.CHEER_LIFE + 50);
+    Navi.play(settings.sound);
+    speak(text);
+  }
+
+  function renderQuests(next) {
+    var finished = Boolean(quests && next.show && !paused && next.items.some(function (it) {
+      return it.done && quests.items.some(function (old) { return old.text === it.text && !old.done; });
+    }));
+    quests = next;
+    questListEl.replaceChildren();
+    next.items.forEach(function (it) {
+      var li = document.createElement('li');
+      li.className = 'quest' + (it.done ? ' done' : '');
+      li.textContent = it.text;
+      questListEl.appendChild(li);
+    });
+    questsEl.hidden = paused || !next.show || !next.items.length;
+    if (finished) celebrate('Quest complete!');
+  }
+
+  function onReply(kind) {
+    if (kind === 'ok') {
+      clearHint();
+      hidePicture();
+      toast('Got it');
+    } else if (kind === 'where') {
+      toast(guides.length ? 'Asked where' : 'No guide is connected');
+    } else if (kind === 'again' && !paused) {
+      if (!lastHint && !recent.length) { toast('Nothing to show again'); return; }
+      if (lastHint) { showHint(lastHint.text, lastHint.by); speak(lastHint.text); }
+      var now = performance.now(), newest = recent.length ? recent[recent.length - 1].at : 0;
+      recent.forEach(function (r) {
+        if (r.at > newest - Navi.STROKE_LIFE) strokes.set(r.stroke.id, { stroke: r.stroke, updatedAt: now });
+      });
+      moveFairy();
+      kickDraw();
+    }
+  }
+
+  // The controller. This page keeps running while its window is hidden.
+  var padHeld = {};
+  setInterval(function () {
+    if (!settings.pad || !navigator.getGamepads) return;
+    Array.prototype.forEach.call(navigator.getGamepads(), function (pad) {
+      if (!pad || pad.mapping !== 'standard') return;
+      var kind = Navi.padReply(pad.buttons);
+      if (kind && kind !== padHeld[pad.index] && conn) conn.send({ t: 'reply', kind: kind });
+      padHeld[pad.index] = kind;
+    });
+  }, 80);
 
   function renderCard() {
     while (cardListEl.firstChild) cardListEl.removeChild(cardListEl.firstChild);
@@ -203,6 +315,8 @@
     cardGame = null;
     notes = {};
     renderCard();
+    hidePicture();
+    questsEl.hidden = true;
     syncVisible();
   }
 
@@ -215,24 +329,39 @@
       paused = Boolean(msg.paused);
       document.body.classList.toggle('hint-top', Boolean(msg.hintTop));
       notes = (msg.notes && typeof msg.notes === 'object') ? msg.notes : {};
+      settings = msg.settings || {};
+      guides = Array.isArray(msg.guideList) ? msg.guideList : [];
+      fairies.forEach(function (fairy, id) {
+        if (id && !guideOf(id)) { fairy.remove(); fairies.delete(id); }
+      });
       cardGame = typeof msg.card === 'string' ? msg.card : null;
       if (paused) {
         strokes.clear();
         stopRaf();
         ctx.clearRect(0, 0, viewW, viewH);
         clearHint();
+        hidePicture();
+        lastHint = null;
+        recent = [];
       }
       if (paused !== wasPaused) showHint(paused ? 'Navi paused' : 'Navi is back');
       renderCard();
+      renderQuests(msg.quests || { show: false, items: [] });
+      moveFairy();
       syncVisible();
     },
     onStroke: function (msg) {
       if (paused || !msg.id) return;
-      strokes.set(msg.id, { stroke: msg, updatedAt: performance.now() });
+      var now = performance.now();
+      if (!strokes.has(msg.id)) Navi.play(settings.sound);
+      strokes.set(msg.id, { stroke: msg, updatedAt: now });
+      recent = recent.filter(function (r) { return r.stroke.id !== msg.id; }).slice(-19);
+      recent.push({ stroke: msg, at: now });
       moveFairy();
       kickDraw();
     },
     onRemove: function (id) {
+      recent = recent.filter(function (r) { return r.stroke.id !== id; });
       if (strokes.delete(id)) {
         moveFairy();
         kickDraw();
@@ -240,6 +369,8 @@
     },
     onClear: function () {
       strokes.clear();
+      recent = [];
+      hidePicture();
       stopRaf();
       ctx.clearRect(0, 0, viewW, viewH);
       moveFairy();
@@ -247,7 +378,26 @@
     },
     onSay: function (msg) {
       if (paused) return;
-      showHint(msg.text);
+      showHint(msg.text, msg.by);
+      if (msg.by) lastHint = msg; // not Navi's own messages
+      if (msg.by) speak(msg.text);
+      Navi.play(settings.sound);
+    },
+    onCheer: function (msg) {
+      if (!paused) celebrate(msg.text);
+    },
+    onPicture: function (msg) {
+      if (!msg || paused) { hidePicture(); return; }
+      clearTimeout(pictureTimer);
+      pictureEl.firstElementChild.src = 'data:image/jpeg;base64,' + msg.jpeg;
+      pictureEl.hidden = false;
+      if (!msg.keep) pictureTimer = setTimeout(hidePicture, PICTURE_LIFE);
+      Navi.play(settings.sound);
+      syncVisible();
+    },
+    onReply: onReply,
+    onSaved: function (ok) {
+      toast(ok ? 'Saved to your journal' : 'Could not save this moment');
     },
     onClose: function () {
       clearAll();

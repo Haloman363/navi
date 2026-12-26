@@ -1,6 +1,6 @@
 {
   "name": "navi-companion",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Companion overlay and guide tool for Moonlight and Sunshine",
   "license": "MIT",
   "main": "src/main.js",
@@ -12,6 +12,7 @@
     "site": "rm -rf _site && cp -r site _site && cp public/navi.js public/keys.js public/keys.css public/theme.css public/fairy.svg public/frame.svg assets/icon.svg assets/banner.png _site/ && cp -r public/fonts _site/"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4",
     "ws": "^8.18.0"
   },
@@ -19,8 +20,14 @@
     "electron": "^45.0.0",
     "electron-builder": "^26.0.0"
   },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  },
   "build": {
     "appId": "dev.navi.companion",
+    "artifactName": "Navi-${version}.${ext}",
     "productName": "Navi",
     "files": [
       "src/**/*",
@@ -32,12 +39,22 @@
         "portable"
       ]
     },
+    "nsis": {
+      "artifactName": "Navi-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Navi-Portable-${version}.${ext}"
+    },
     "linux": {
       "target": [
         "AppImage"
       ]
     },
-    "publish": null,
+    "publish": {
+      "provider": "github",
+      "owner": "Haloman363",
+      "repo": "navi"
+    },
     "icon": "assets/icon.png"
   },
   "homepage": "https://haloman363.github.io/navi/",

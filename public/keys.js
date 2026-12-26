@@ -46,8 +46,8 @@
   }
 
   // -> { device: 'pad'|'key', ps, lit: [ids], tie } or null
-  function parse(text) {
-    var forced = null, ps = false, pad = [], key = [], m;
+  function parse(text, device0) {
+    var forced = device0 || null, ps = false, pad = [], key = [], m;
     TOKEN.lastIndex = 0;
     while ((m = TOKEN.exec(String(text || ''))) !== null) {
       var prefix = (m[1] || '').toLowerCase();
@@ -66,6 +66,31 @@
     var lit = device === 'key' ? key : pad;
     if (!lit.length) return null;
     return { device: device, ps: device === 'pad' && ps, lit: lit, tie: !forced && pad.length === key.length };
+  }
+
+  // "Hold [LT], then tap [A]" or "[A] > [B]" -> [{lit: ['lt']}, {lit: ['lt', 'a']}], else [].
+  function steps(text) {
+    var whole = parse(text);
+    if (!whole) return [];
+    var held = [], out = [];
+    String(text).split(/>|→|\bthen\b/i).forEach(function (part) {
+      if (/\b(release|let go)\b/i.test(part)) held = [];
+      var spec = parse(part, whole.device);
+      if (!spec) return;
+      var fresh = spec.lit.filter(function (id) { return held.indexOf(id) < 0; });
+      out.push({ lit: held.concat(fresh), fresh: fresh });
+      if (/\bhold\b/i.test(part)) held = held.concat(fresh);
+    });
+    return out.length > 1 ? out : [];
+  }
+
+  // For reading aloud: no brackets, stars or device marks.
+  function spoken(text) {
+    return String(text || '').replace(TOKEN, '$2').replace(/\*/g, '').replace(/\s*(>|→)\s*/g, ', then ').trim();
+  }
+
+  function isLit(id, lit) {
+    return lit.indexOf(id) >= 0 || (lit.indexOf('dpad') >= 0 && /^(up|down|left|right)$/.test(id));
   }
 
   // Names like [A] exist on both devices. Mark them with the one the player is using.
@@ -96,8 +121,7 @@
     });
 
     function button(id, name, build) {
-      var on = spec.lit.indexOf(id) >= 0 || (spec.lit.indexOf('dpad') >= 0 && /^(up|down|left|right)$/.test(id));
-      var g = el('g', { 'class': 'btn' + (on ? ' lit' : '') }, root);
+      var g = el('g', { 'class': 'btn' + (isLit(id, spec.lit) ? ' lit' : ''), 'data-id': id }, root);
       build(g);
       if (!onPick) return;
       g.setAttribute('role', 'button');
@@ -195,23 +219,42 @@
   }
 
   // The hint box: words, where the button is, and its picture.
-  function dialog(box, text) {
-    var spec = parse(text);
+  function dialog(box, text, from) {
+    var spec = parse(text), combo = steps(text);
     var words = document.createElement('p');
     words.className = 'words';
     root.Navi.fillKeycaps(words, text);
+    if (from) {
+      var who = document.createElement('span');
+      who.className = 'from';
+      who.textContent = from;
+      words.prepend(who);
+    }
     box.replaceChildren(words);
     if (!spec) return;
-    if (caption(spec)) {
-      var where = document.createElement('span');
-      where.className = 'where';
-      where.textContent = caption(spec);
-      words.appendChild(where);
-    }
-    box.appendChild(svg(spec));
+    var where = document.createElement('span');
+    where.className = 'where';
+    where.textContent = caption(spec);
+    if (combo.length || caption(spec)) words.appendChild(where);
+    var picture = svg(spec);
+    box.appendChild(picture);
+    if (!combo.length) return;
+
+    // Light the steps one after another, over and over, until the box shows something else.
+    var at = 0;
+    var show = function () {
+      var step = combo[at], place = caption({ device: spec.device, lit: step.fresh });
+      picture.querySelectorAll('.btn').forEach(function (g) { g.classList.toggle('lit', isLit(g.dataset.id, step.lit)); });
+      where.textContent = 'Step ' + (at + 1) + ' of ' + combo.length + (place ? ': ' + place : '');
+      at = (at + 1) % combo.length;
+    };
+    show();
+    var timer = setInterval(function () {
+      if (picture.isConnected) show(); else clearInterval(timer);
+    }, 1300);
   }
 
-  var Keys = { TOKEN: TOKEN, parse: parse, tag: tag, svg: svg, caption: caption, dialog: dialog };
+  var Keys = { TOKEN: TOKEN, parse: parse, tag: tag, svg: svg, steps: steps, spoken: spoken, caption: caption, dialog: dialog };
   root.Keys = Keys;
   if (typeof module !== 'undefined' && module.exports) module.exports = Keys;
 })(globalThis);

@@ -1,0 +1,157 @@
+'use strict';
+// Replies, pictures, quests, practice, settings, cheers, journal and several guides.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const WebSocket = require('ws');
+const { createServer } = require('../src/server');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function setup(t, options = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'navi-feat-'));
+  const start = () => createServer({ dataDir: dir, port: 0, host: '127.0.0.1', ...options });
+  const box = { server: await start(), dir };
+  box.restart = async () => { await box.server.close(); box.server = await start(); };
+  t.after(async () => { await box.server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  box.join = async (role) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${box.server.port}/ws`);
+    const c = { all: [], send: (m) => ws.send(JSON.stringify(m)), close: () => ws.close() };
+    ws.on('message', (d) => c.all.push(JSON.parse(d.toString())));
+    c.of = (type) => c.all.filter((m) => m.t === type);
+    c.last = (type) => c.of(type).at(-1);
+    c.until = async (check) => {
+      for (let i = 0; i < 200; i += 1) { if (check()) return; await sleep(10); }
+      assert.fail(`timed out: ${check}`);
+    };
+    await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
+    c.send({ t: 'hello', token: box.server.token, role });
+    await c.until(() => c.last('state'));
+    return c;
+  };
+  return box;
+}
+
+test('the player can reply from the overlay or a shortcut', async (t) => {
+  const box = await setup(t);
+  const overlay = await box.join('overlay'), guide = await box.join('guide');
+  overlay.send({ t: 'reply', kind: 'again' });
+  await guide.until(() => guide.last('reply'));
+  assert.equal(guide.last('reply').kind, 'again');
+  box.server.reply('where');
+  box.server.reply('nonsense');
+  overlay.send({ t: 'reply', kind: 'help' });
+  await guide.until(() => guide.last('help'));
+  assert.deepEqual(guide.of('reply').map((m) => m.kind), ['again', 'where']);
+  guide.send({ t: 'reply', kind: 'ok' }); // only the player replies
+  await sleep(50);
+  assert.equal(overlay.of('reply').some((m) => m.kind === 'ok'), false);
+});
+
+test('pictures and cheers reach the overlay, bad ones and paused ones do not', async (t) => {
+  const box = await setup(t);
+  const overlay = await box.join('overlay'), guide = await box.join('guide');
+  const jpeg = '/9j/' + 'A'.repeat(800000);
+  for (const bad of [{ jpeg: 'iVBORw0KGgo=', keep: false }, { jpeg: '/9j/"><script>', keep: false }, { jpeg: 5, keep: true }, { jpeg: '/9j/AAAA' }]) {
+    guide.send({ t: 'picture', ...bad });
+  }
+  guide.send({ t: 'cheer', text: 'x'.repeat(41) });
+  guide.send({ t: 'picture', jpeg, keep: true });
+  guide.send({ t: 'cheer', text: 'Nice one!' });
+  await overlay.until(() => overlay.last('cheer'));
+  assert.equal(overlay.of('picture').length, 1);
+  assert.equal(overlay.last('picture').jpeg.length, jpeg.length);
+  assert.equal(overlay.of('cheer').length, 1);
+  box.server.setPaused(true);
+  guide.send({ t: 'picture', jpeg: '/9j/AAAA', keep: true });
+  guide.send({ t: 'cheer', text: 'Hi' });
+  guide.send({ t: 'teach', text: 'Hi' });
+  await sleep(60);
+  assert.equal(overlay.of('picture').length + overlay.of('cheer').length + overlay.of('say').length, 2);
+});
+
+test('quests and settings are checked and survive a restart', async (t) => {
+  const box = await setup(t);
+  const guide = await box.join('guide');
+  const items = [{ text: 'Find the boat', done: true }];
+  guide.send({ t: 'quests', show: true, items });
+  guide.send({ t: 'quests', show: true, items: [{ text: '', done: true }] });
+  guide.send({ t: 'quests', show: true, items: Array(31).fill(items[0]) });
+  guide.send({ t: 'settings', trail: 'stars', sound: 'explosion', pad: false, updates: false, __proto__: { voice: true } });
+  await guide.until(() => guide.last('state').settings.trail === 'stars');
+  box.server.setSettings({ color: 'rose', pad: false });
+  await box.restart();
+  const state = (await box.join('guide')).last('state');
+  assert.deepEqual(state.quests, { show: true, items });
+  // Guides cannot change the player's own switches; the player can.
+  assert.deepEqual(state.settings, { color: 'rose', trail: 'stars', sound: 'off', voice: false, pad: false, updates: true });
+});
+
+test('a practised hint returns less and less often, then stops', async (t) => {
+  const box = await setup(t, { teachGaps: [100, 200, 400], teachQuiet: 20 });
+  const overlay = await box.join('overlay'), guide = await box.join('guide');
+  const at = [];
+  const start = Date.now();
+  guide.send({ t: 'teach', text: '[R3] crouch' });
+  for (let n = 1; n <= 4; n += 1) {
+    await overlay.until(() => overlay.of('say').length === n);
+    at.push(Date.now() - start);
+  }
+  assert.ok(at[1] - at[0] >= 80 && at[2] - at[1] >= 180 && at[3] - at[2] >= 380, String(at));
+  await guide.until(() => guide.last('state').teaching.length === 0);
+  await sleep(500);
+  assert.equal(overlay.of('say').length, 4);
+});
+
+test('"Got it" makes a practised hint rarer, once per showing; it can be stopped', async (t) => {
+  const box = await setup(t);
+  const overlay = await box.join('overlay'), guide = await box.join('guide');
+  guide.send({ t: 'teach', text: 'Roll' });
+  await overlay.until(() => overlay.last('say'));
+  const left = () => guide.last('state').teaching[0].left;
+  await guide.until(() => guide.last('state').teaching.length === 1);
+  assert.equal(left(), 4);
+  box.server.reply('ok');
+  box.server.reply('ok');
+  await guide.until(() => left() === 3);
+  await sleep(50);
+  assert.equal(left(), 3);
+  guide.send({ t: 'teach.stop', text: 'Roll' });
+  await guide.until(() => guide.last('state').teaching.length === 0);
+});
+
+test('each guide has a name and their own fairy colour', async (t) => {
+  const box = await setup(t);
+  const overlay = await box.join('overlay'), one = await box.join('guide'), two = await box.join('guide');
+  await overlay.until(() => overlay.last('state').guideList.length === 2);
+  assert.deepEqual(overlay.last('state').guideList.map((g) => g.color), ['blue', 'gold']);
+  two.send({ t: 'me', name: 'Sam', color: 'blue' });
+  two.send({ t: 'me', name: 'x'.repeat(21), color: 'blue' });
+  two.send({ t: 'me', name: 'Sam', color: 'plaid' });
+  await overlay.until(() => overlay.last('state').guideList[1].name === 'Sam');
+  const list = overlay.last('state').guideList;
+  assert.deepEqual(list.map((g) => g.color), ['gold', 'blue']);
+  one.send({ t: 'say', text: 'one' });
+  await overlay.until(() => overlay.last('say'));
+  assert.equal(overlay.last('say').by, list[0].id);
+  two.close();
+  await overlay.until(() => overlay.last('state').guideList.length === 1);
+});
+
+test('saving a moment reports success, failure and pause', async (t) => {
+  const saved = [];
+  const box = await setup(t, { saveMoment: async (m) => { if (m.text === 'bad') throw new Error('disk full'); saved.push(m); return true; } });
+  const guide = await box.join('guide');
+  const next = async (n) => { await guide.until(() => guide.of('saved').length === n); return guide.last('saved').ok; };
+  guide.send({ t: 'journal', text: 'Boss down' });
+  assert.equal(await next(1), true);
+  assert.deepEqual(saved, [{ text: 'Boss down', game: '' }]);
+  guide.send({ t: 'journal', text: 'bad' });
+  assert.equal(await next(2), false);
+  box.server.setPaused(true);
+  guide.send({ t: 'journal', text: 'secret' });
+  assert.equal(await next(3), false);
+  assert.equal(saved.length, 1);
+});

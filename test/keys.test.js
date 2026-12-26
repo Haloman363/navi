@@ -27,3 +27,18 @@ test('names on both devices follow the chosen device', () => {
   const long = '[A]' + 'x'.repeat(196);
   assert.equal(Keys.tag(long, 'key'), long);
 });
+
+test('combos become steps, and held buttons stay lit', () => {
+  const lit = (t) => Keys.steps(t).map((s) => s.lit.join('+'));
+  assert.deepEqual(lit('Hold [LT], then tap [A]'), ['lt', 'lt+a']);
+  assert.deepEqual(lit('[X] > [X] > [Y]'), ['x', 'x', 'y']);
+  assert.deepEqual(lit('hold [LT] then [A] then release and press [B]'), ['lt', 'lt+a', 'b']);
+  assert.deepEqual(lit('[key:A] > [Shift]'), ['a', 'shift']);
+  assert.deepEqual(lit('[A] jump, then run'), []);
+  assert.deepEqual(lit('go > left'), []);
+});
+
+test('hints read aloud have no marks in them', () => {
+  assert.equal(Keys.spoken('[pad:X] strike the *crystal*'), 'X strike the crystal');
+  assert.equal(Keys.spoken('[LT] > [A]'), 'LT, then A');
+});

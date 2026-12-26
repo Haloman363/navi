@@ -8,11 +8,28 @@ const path = require('path');
 const { WebSocket, WebSocketServer } = require('ws');
 
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
-const MAX_PAYLOAD = 128 * 1024;
+const MAX_PAYLOAD = 1024 * 1024; // a picture; everything else is far smaller
 const AUTH_TIMEOUT_MS = 5000;
 
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const HEX32_RE = /^[0-9a-f]{32}$/i;
+const JPEG_RE = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+
+const FAIRY_COLORS = ['blue', 'gold', 'rose', 'green', 'violet'];
+const CHOICES = {
+  color: FAIRY_COLORS,
+  trail: ['sparks', 'stars', 'none'],
+  sound: ['off', 'chime', 'bell'],
+  voice: [false, true],
+  pad: [true, false],
+  updates: [true, false],
+};
+const GUIDE_SETTINGS = ['color', 'trail', 'sound', 'voice']; // the rest is for the player only
+const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', voice: false, pad: true, updates: true };
+
+// A taught hint comes back after each of these gaps, then stops.
+const TEACH_GAPS_MS = [2, 5, 12, 30].map((m) => m * 60000);
+const TEACH_QUIET_MS = 20000;
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -61,6 +78,31 @@ function validateItems(items) {
     if (typeof item.key !== 'string' || item.key.length > 40) return null;
     if (typeof item.text !== 'string' || item.text.length > 300) return null;
     out.push({ key: item.key, text: item.text });
+  }
+  return out;
+}
+
+function isText(s, max) {
+  return typeof s === 'string' && s.length >= 1 && s.length <= max;
+}
+
+function validateQuests(q) {
+  if (!isPlainObject(q) || typeof q.show !== 'boolean') return null;
+  if (!Array.isArray(q.items) || q.items.length > 30) return null;
+  const items = [];
+  for (const it of q.items) {
+    if (!isPlainObject(it) || !isText(it.text, 100) || typeof it.done !== 'boolean') return null;
+    items.push({ text: it.text, done: it.done });
+  }
+  return { show: q.show, items };
+}
+
+// Keeps only known settings with allowed values.
+function pickSettings(obj, names = Object.keys(CHOICES)) {
+  const out = {};
+  if (!isPlainObject(obj)) return out;
+  for (const name of names) {
+    if (hasOwn.call(obj, name) && CHOICES[name].includes(obj[name])) out[name] = obj[name];
   }
   return out;
 }
@@ -172,22 +214,27 @@ function loadNotes(dataDir) {
   return notes;
 }
 
-function saveNotes(dataDir, notes) {
-  if (!dataDir) return;
+// For quests and settings, where starting fresh is no great loss.
+function loadJson(dataDir, name) {
+  if (!dataDir) return null;
   try {
-    writeNotes(dataDir, notes);
-  } catch (err) {
-    // A full or read-only disk must not take the app down mid-game.
-    console.warn('Could not save notes:', err.message);
+    return JSON.parse(fs.readFileSync(path.join(dataDir, name), 'utf8'));
+  } catch {
+    return null;
   }
 }
 
-function writeNotes(dataDir, notes) {
-  fs.mkdirSync(dataDir, { recursive: true });
-  const notesPath = path.join(dataDir, 'notes.json');
-  const tmpPath = path.join(dataDir, `notes.json.${process.pid}.${Date.now()}.tmp`);
-  fs.writeFileSync(tmpPath, JSON.stringify(notes, null, 2), 'utf8');
-  fs.renameSync(tmpPath, notesPath);
+function saveJson(dataDir, name, value) {
+  if (!dataDir) return;
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    const tmpPath = path.join(dataDir, `${name}.${process.pid}.${Date.now()}.tmp`);
+    fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2), 'utf8');
+    fs.renameSync(tmpPath, path.join(dataDir, name));
+  } catch (err) {
+    // A full or read-only disk must not take the app down mid-game.
+    console.warn(`Could not save ${name}:`, err.message);
+  }
 }
 
 function resolveStaticFile(reqUrl) {
@@ -230,7 +277,17 @@ function sendResponse(res, status, headers, body) {
   res.end(body);
 }
 
-function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame, screen } = {}) {
+function createServer({
+  dataDir,
+  token,
+  port = 47800,
+  host = '0.0.0.0',
+  getFrame,
+  saveMoment,
+  screen,
+  teachGaps = TEACH_GAPS_MS,
+  teachQuiet = TEACH_QUIET_MS,
+} = {}) {
   const emitter = new EventEmitter();
   const authToken = loadOrCreateToken(dataDir, token);
   const notes = loadNotes(dataDir);
@@ -238,6 +295,12 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
   let paused = false;
   let card = null;
   let hintTop = false;
+  let quests = validateQuests(loadJson(dataDir, 'quests.json')) || { show: false, items: [] };
+  let settings = { ...DEFAULT_SETTINGS, ...pickSettings(loadJson(dataDir, 'settings.json')) };
+  let teaching = []; // { text, by, step, due }
+  let lastSaid = { text: '', at: 0 };
+  let savingMoment = false;
+  let nextClientId = 1;
   let visible = false;
   let screenSize =
     screen && typeof screen.w === 'number' && typeof screen.h === 'number' && screen.w > 0 && screen.h > 0
@@ -275,16 +338,39 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
     }
   }
 
-  function broadcastState() {
-    const payload = JSON.stringify({
+  // A guide without a colour of their own gets the player's choice, or the next free one.
+  function guideList() {
+    const guides = [...clients].filter((c) => c.role === 'guide');
+    const used = new Set(guides.map((g) => g.color));
+    return guides.map((g) => {
+      let color = g.color;
+      if (!color) {
+        color = [settings.color, ...FAIRY_COLORS].find((c) => !used.has(c)) || settings.color;
+        used.add(color);
+      }
+      return { id: g.id, name: g.name, color };
+    });
+  }
+
+  function stateMessage() {
+    const list = guideList();
+    return JSON.stringify({
       t: 'state',
       paused,
       card,
       hintTop,
       notes,
+      quests,
+      settings,
+      teaching: teaching.map((e) => ({ text: e.text, left: teachGaps.length - e.step })),
       screen: screenSize,
-      guides: guideCount(),
+      guides: list.length,
+      guideList: list,
     });
+  }
+
+  function broadcastState() {
+    const payload = stateMessage();
     for (const c of clients) {
       sendJson(c, payload);
     }
@@ -302,6 +388,74 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
     for (const c of clients) {
       sendJson(c, payload);
     }
+  }
+
+  function say(sender, text, by) {
+    lastSaid = { text, at: Date.now() };
+    relay(sender, { t: 'say', text, by });
+  }
+
+  // One due hint at a time, never on top of another.
+  function teachTick() {
+    const now = Date.now();
+    if (paused || overlayCount() === 0 || now - lastSaid.at < teachQuiet) return;
+    const entry = teaching.find((e) => e.due <= now);
+    if (!entry) return;
+    say(null, entry.text, entry.by);
+    moveLesson(entry, 1);
+  }
+
+  function moveLesson(entry, by) {
+    entry.step = Math.max(0, entry.step + by);
+    if (entry.step >= teachGaps.length) teaching = teaching.filter((e) => e !== entry);
+    else entry.due = Date.now() + teachGaps[entry.step];
+    broadcastState();
+  }
+
+  const teachTimer = setInterval(teachTick, Math.min(5000, teachQuiet || 5000));
+  teachTimer.unref();
+
+  function reply(kind) {
+    if (kind === 'help') {
+      emitter.help();
+      return;
+    }
+    if (kind !== 'ok' && kind !== 'again' && kind !== 'where') return;
+    broadcastAll({ t: 'reply', kind });
+    // The answer to a taught hint decides how soon it returns.
+    const entry = teaching.find((e) => e.text === lastSaid.text);
+    if (!entry || Date.now() - lastSaid.at > 60000) return;
+    if (kind === 'ok') {
+      lastSaid.text = ''; // pressing it twice counts once
+      moveLesson(entry, 1);
+    }
+    if (kind === 'again') moveLesson(entry, -1);
+  }
+
+  function setSettings(next, names) {
+    const picked = pickSettings(next, names);
+    if (Object.keys(picked).every((k) => settings[k] === picked[k])) return;
+    settings = { ...settings, ...picked };
+    saveJson(dataDir, 'settings.json', settings);
+    broadcastState();
+    emitter.emit('settings', settings);
+  }
+
+  function keepMoment(text) {
+    if (paused || savingMoment || typeof saveMoment !== 'function') {
+      if (!savingMoment) broadcastAll({ t: 'saved', ok: false });
+      return;
+    }
+    savingMoment = true;
+    Promise.resolve()
+      .then(() => saveMoment({ text, game: card || '' }))
+      .then((ok) => broadcastAll({ t: 'saved', ok: Boolean(ok) }), (err) => {
+        console.warn('Could not save the moment:', err && err.message);
+        broadcastAll({ t: 'saved', ok: false });
+      })
+      .finally(() => {
+        savingMoment = false;
+      });
   }
 
   function handleFrame(client) {
@@ -416,7 +570,10 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
   wss.on('connection', (ws) => {
     const client = {
       ws,
+      id: nextClientId++,
       role: null,
+      name: '',
+      color: null,
       authed: false,
       frameInFlight: false,
       timer: setTimeout(() => {
@@ -468,15 +625,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
         if (client.role === 'guide') {
           broadcastState();
         } else {
-          sendJson(client, {
-            t: 'state',
-            paused,
-            card,
-            hintTop,
-            notes,
-            screen: screenSize,
-            guides: guideCount(),
-          });
+          sendJson(client, stateMessage());
         }
         return;
       }
@@ -484,6 +633,8 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
       if (client.role === 'overlay') {
         if (msg.t === 'visible' && typeof msg.on === 'boolean') {
           setVisible(msg.on);
+        } else if (msg.t === 'reply') {
+          reply(msg.kind); // from the controller
         }
         return;
       }
@@ -492,7 +643,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
         case 'stroke': {
           if (paused) return;
           const clean = validateStroke(msg);
-          if (clean) relay(client, clean);
+          if (clean) relay(client, { ...clean, by: client.id });
           break;
         }
         case 'remove': {
@@ -505,9 +656,62 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
         }
         case 'say': {
           if (paused) return;
-          if (typeof msg.text === 'string' && msg.text.length >= 1 && msg.text.length <= 200) {
-            relay(client, { t: 'say', text: msg.text });
+          if (isText(msg.text, 200)) say(client, msg.text, client.id);
+          break;
+        }
+        case 'cheer': {
+          if (paused) return;
+          if (isText(msg.text, 40)) relay(client, { t: 'cheer', text: msg.text, by: client.id });
+          break;
+        }
+        case 'picture': {
+          if (paused) return;
+          if (typeof msg.jpeg !== 'string' || typeof msg.keep !== 'boolean' || !JPEG_RE.test(msg.jpeg)) return;
+          for (const c of clients) {
+            if (c.role === 'overlay') sendJson(c, { t: 'picture', jpeg: msg.jpeg, keep: msg.keep, by: client.id });
           }
+          break;
+        }
+        case 'picture.hide': {
+          relay(client, { t: 'picture.hide' });
+          break;
+        }
+        case 'teach': {
+          if (paused || !isText(msg.text, 200)) return;
+          teaching = teaching.filter((e) => e.text !== msg.text);
+          if (teaching.length >= 10) teaching.shift();
+          teaching.push({ text: msg.text, by: client.id, step: 0, due: Date.now() + teachGaps[0] });
+          say(client, msg.text, client.id);
+          broadcastState();
+          break;
+        }
+        case 'teach.stop': {
+          teaching = teaching.filter((e) => e.text !== msg.text);
+          broadcastState();
+          break;
+        }
+        case 'quests': {
+          const next = validateQuests(msg);
+          if (!next) return;
+          quests = next;
+          saveJson(dataDir, 'quests.json', quests);
+          broadcastState();
+          break;
+        }
+        case 'settings': {
+          setSettings(msg, GUIDE_SETTINGS);
+          break;
+        }
+        case 'me': {
+          if (typeof msg.name !== 'string' || msg.name.length > 20) return;
+          if (msg.color !== null && !FAIRY_COLORS.includes(msg.color)) return;
+          client.name = msg.name.trim();
+          client.color = msg.color;
+          broadcastState();
+          break;
+        }
+        case 'journal': {
+          if (typeof msg.text === 'string' && msg.text.length <= 120) keepMoment(msg.text);
           break;
         }
         case 'card': {
@@ -536,7 +740,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
           const items = validateItems(msg.items);
           if (!items) return;
           notes[msg.game] = items;
-          saveNotes(dataDir, notes);
+          saveJson(dataDir, 'notes.json', notes);
           broadcastState();
           break;
         }
@@ -545,7 +749,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
           if (hasOwn.call(notes, msg.game)) {
             delete notes[msg.game];
             if (card === msg.game) card = null;
-            saveNotes(dataDir, notes);
+            saveJson(dataDir, 'notes.json', notes);
             broadcastState();
           }
           break;
@@ -566,6 +770,15 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
     },
   });
 
+  Object.defineProperty(emitter, 'settings', {
+    get() {
+      return settings;
+    },
+  });
+
+  emitter.setSettings = (next) => setSettings(next);
+  emitter.reply = reply;
+  emitter.keepMoment = () => keepMoment('');
   emitter.token = authToken;
   emitter.port = port;
 
@@ -574,6 +787,8 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
     if (value === paused) return;
     paused = value;
     if (paused) broadcastAll({ t: 'clear' });
+    // Hints that came due meanwhile return one by one, not all at once.
+    else teaching.forEach((e, i) => { e.due = Math.max(e.due, Date.now() + teachQuiet * (i + 1)); });
     broadcastState();
   };
 
@@ -602,6 +817,7 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
   };
 
   emitter.close = function close() {
+    clearInterval(teachTimer);
     return new Promise((resolve) => {
       for (const ws of wss.clients) {
         try {
@@ -633,4 +849,4 @@ function createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, CHOICES };

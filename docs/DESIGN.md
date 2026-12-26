@@ -17,7 +17,7 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 - **Separate app.** Neither moonlight-qt nor Sunshine has a plugin mechanism, and the drawing has to
   appear on the player's PC, which a Moonlight fork would not do by itself.
 - **One Electron app, one runtime protocol.** The overlay, phone page and desktop guide window are web pages
-  on the same WebSocket. Runtime dependencies: `ws` and `qrcode`.
+  on the same WebSocket. Runtime dependencies: `ws`, `qrcode` and `electron-updater`.
 - **No injection.** The overlay is an ordinary topmost window. Games must run borderless or windowed.
   The overlay is hidden whenever it has nothing to show.
 - **The player is in charge.** The player can pause Navi at any time. While paused, nothing is drawn and no
@@ -32,17 +32,21 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 | `public/navi.js` | Shared browser code: connection, coordinate mapping, drawing. |
 | `public/guide.html`, `guide.js` | Guide page, for a phone or as the window over Moonlight. |
 | `public/keys.js`, `keys.css` | Finds button names in a hint and draws a controller or keyboard with them lit. |
+| `public/packs.js` | Ready-made controls for popular games. |
+| `src/journal.js` | Saves screenshots with captions, and the page that shows them. |
 | `public/theme.css`, `fairy.svg`, `frame.svg`, `fonts/` | The look shared by overlay, guide and website. |
 | `public/overlay.html`, `overlay.js` | What the player sees. |
 | `test/*.test.js` | `node --test`. |
 
 ## Server API (`src/server.js`, CommonJS)
 
-`createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame, screen })` resolves to an EventEmitter:
+`createServer({ dataDir, token, port = 47800, host = '0.0.0.0', getFrame, saveMoment, screen })` resolves to an EventEmitter:
 
 - `port`, `token`, `close()`
 - `setPaused(bool)`, `paused`
-- `help()` sends `help` to guides
+- `help()` sends `help` to guides; `reply(kind)` sends an answer, `ok`, `again`, `where` or `help`
+- `settings`, `setSettings(partial)`, and event `settings` after a change
+- `keepMoment()` saves the screen to the journal through `saveMoment({text, game})`, which resolves to true or false
 - `setScreen({w,h})`
 - event `visible` (bool): the overlay has or does not have something to show
 
@@ -59,7 +63,7 @@ the fragment is never sent in an HTTP request.
 
 JSON text messages with a type `t`. Coordinates are fractions 0..1 of the player's screen.
 The first message must be `hello` with a valid token (constant-time compare) within 5 s, else close 4001.
-Max payload 128 KB. Invalid messages are dropped and never crash the server.
+Max payload 1 MB, for pictures. Invalid messages are dropped and never crash the server.
 
 Client to server:
 
@@ -72,24 +76,34 @@ Client to server:
 | `{t:'card', game}` | Show that game's notes on the player's screen; `null` hides them |
 | `{t:'hintTop', on}` | Show hints at the top of the player's screen instead of the bottom |
 | `{t:'notes.save', game, items:[{key,text}]}`, `{t:'notes.delete', game}` | Edit notes. game 1..80 chars, up to 60 items, key max 40, text max 300 |
+| `{t:'cheer', text}` | Sparkles with a few words, max 40 |
+| `{t:'picture', jpeg, keep}`, `{t:'picture.hide'}` | Base64 JPEG, sent to overlays only. Shown 12 s, or until hidden with `keep` |
+| `{t:'quests', show, items:[{text,done}]}` | Replace the quest list. Up to 30, text max 100 |
+| `{t:'teach', text}`, `{t:'teach.stop', text}` | Say it now, then again after 2, 5, 12 and 30 minutes. Up to 10 at a time, in memory only |
+| `{t:'me', name, color}` | Guide's name, max 20, and fairy colour or `null` for automatic |
+| `{t:'settings', color, trail, sound, voice}` | Any subset. Guides cannot change `pad` or `updates` |
+| `{t:'journal', text}` | Save the player's screen with a caption, max 120 |
+| `{t:'reply', kind}` | Overlay role only: the player's answer from a controller |
 | `{t:'frame'}` | Ask for one screen image; at most one outstanding per client |
 | `{t:'visible', on}` | Overlay role only |
 
-`id` is 1..64 chars, `color` is `#rrggbb`. Only role `guide` may send anything other than `visible`.
+`id` is 1..64 chars, `color` is `#rrggbb`. Only role `guide` may send anything other than `visible` and `reply`.
 
 Server to client:
 
 | Message | Meaning |
 |---|---|
-| `{t:'state', paused, card, hintTop, notes:{game:[{key,text}]}, screen:{w,h}, guides}` | After hello and after every change |
-| `stroke`, `remove`, `clear`, `say` | Relayed to every other authenticated client |
+| `{t:'state', paused, card, hintTop, notes:{game:[{key,text}]}, quests, settings, teaching:[{text,left}], screen:{w,h}, guides, guideList:[{id,name,color}]}` | After hello and after every change |
+| `stroke`, `remove`, `clear`, `say`, `cheer` | Relayed to every other authenticated client. All but `remove` and `clear` carry `by`, the guide's id |
+| `{t:'reply', kind}` | The player's answer, to everyone |
+| `{t:'saved', ok}` | A moment was, or could not be, saved to the journal |
 | `{t:'help'}` | The player pressed the help key; guides only |
 | binary message | JPEG answering `frame` |
 | `{t:'noframe', reason:'paused'\|'unavailable'}` | No image |
 
-While paused the server drops `stroke` and `say`, answers `frame` with `noframe`, and sends `clear` on entering pause.
+While paused the server drops `stroke`, `say`, `cheer`, `picture` and `teach`, saves no journal pictures, answers `frame` with `noframe`, and sends `clear` on entering pause.
 Notes are stored in `dataDir/notes.json`, written to a temp file and then renamed. A corrupt file is kept as
-`notes.json.bad` and not overwritten silently.
+`notes.json.bad` and not overwritten silently. `quests.json` and `settings.json` start afresh when damaged.
 
 ## Shared browser code (`public/navi.js`)
 
@@ -106,7 +120,15 @@ Plain script defining `Navi` on `globalThis`, also `module.exports` when present
 
 - Tap pings, drag draws. Unpinned strokes fade out over the last second of a 5 s life, counted from their latest
   update. Pinned strokes stay until removed or cleared.
-- Hints stay for 8 s. No sound on the player's PC.
+- Hints stay for 8 s. Sound and spoken hints are off until someone turns them on.
+- "Got it" hides the hint and any picture. "Show me again" replays the last hint and the last marks.
+- On a controller, View plus a D-pad direction replies. The game sees the same presses, and the player can turn this off.
+- "Got it" within a minute of a practised hint skips one repeat, and "Show me again" adds one back.
+- Steps in a hint, split by `>` or the word "then", light up in turn. A held button stays lit until "release".
+- Each guide has a fairy. Names show when more than one is connected.
+- Pictures are redrawn on the guide's device before sending, which drops any location stored in a photo.
+- The journal lives in `Navi Journal` in the player's Pictures folder.
+- Updates are looked up on GitHub when Navi starts and installed when it closes. The portable `.exe` cannot update itself.
 - A fairy flies to the newest mark, or to the hint box when there is none. A ping is four arrowheads closing in.
 - Text between stars, such as `*crystal*`, is coloured in hints and notes.
 - Text in square brackets, such as `[R3]` or `[Shift]`, is shown as a keycap in hints and notes.

@@ -157,7 +157,7 @@ test('valid stroke relayed to overlay and not echoed to sender', async (t) => {
   guide.ws.send(JSON.stringify(stroke));
 
   const got = await waitForMessage(overlay.messages, (m) => m.t === 'stroke');
-  assert.deepEqual(got, stroke);
+  assert.deepEqual(got, { ...stroke, by: guide.state.guideList[0].id });
 
   await sleep(60);
   assert.equal(guide.messages.filter((m) => m.t === 'stroke').length, 0);
@@ -213,7 +213,7 @@ test('invalid strokes are dropped and connection survives', async (t) => {
   guide.ws.send(JSON.stringify(ok));
 
   const got = await waitForMessage(overlay.messages, (m) => m.t === 'stroke');
-  assert.deepEqual(got, ok);
+  assert.deepEqual(got, { ...ok, by: guide.state.guideList[0].id });
   assert.equal(overlay.messages.filter((m) => m.t === 'stroke').length, 0);
 
   guide.ws.close();

@@ -29,7 +29,13 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
   On a PC, right-click for a ring of tools around your pointer.
 - **Show the button.** Put `[R3]` or `[Shift]` in a hint, and a controller or keyboard lights it up on their screen
   and says where it is. Put a word in `*stars*` to colour it.
-- **Keep notes.** Save the controls each game never explains. Show the list, or send one line at the right moment.
+  Build a combo such as `[LT] > [A]` and the steps light up in turn.
+- **Start with ready-made controls** for games such as Stardew Valley, Elden Ring and Minecraft, then add your own notes.
+- **Make it stick.** Practice repeats a hint after 2, 5, 12 and 30 minutes, and less often once they've got it.
+- **Hear back.** They answer "Got it", "Show me again" or "Where?" from the keyboard or controller.
+- **Share the adventure.** Send a map or photo, keep a quest list, cheer with a burst of sparkles, and save moments to a
+  picture journal on their PC.
+- **Help together.** Each helper gets a name and a fairy of their own colour.
 - **Leave the player in charge.** They can ask for help or pause Navi with a shortcut. Pausing also stops
   sharing their screen.
 
@@ -53,8 +59,16 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 | Shortcut | Who | What it does |
 |---|---|---|
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Player | Ask for help |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> | Player | Got it |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> | Player | Show me again |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd> | Player | Where? |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>J</kbd> | Player | Save this moment to the journal |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Player | Pause or resume Navi |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> | Guide on a PC | Hide or show the drawing window |
+
+On a controller, hold **View** and press the D-pad: up for "Got it", right for "Show me again", down for "Where?", left
+for help. The game sees those presses too, so you can turn this off in Navi's tray menu. The fairy's colour, trail and
+sound are there as well.
 
 <details>
 <summary><strong>Stop your mouse moving theirs</strong></summary>
@@ -69,6 +83,8 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
   link can see and draw on the player's screen. Do not forward its port to the internet.
 - **Anti-cheat:** Navi is an ordinary window and does not inject into games. Some anti-cheat software may still
   object to overlays, so quit Navi before competitive online games.
+- **Updates:** Navi asks GitHub for a newer version when it starts, and installs it when it closes. The player can turn
+  this off in the tray menu. The portable version does not update itself.
 - **Linux:** desktops need XWayland. Steam game mode support is experimental and needs `xprop`.
 
 ## Develop
@@ -81,7 +97,8 @@ npm run guide -- "<pairing link>"    # the guide's window
 npm run site                         # builds the website into _site/
 ```
 
-There is no build step and no framework: Electron, plain JavaScript, `ws` and `qrcode`.
+There is no build step and no framework: Electron, plain JavaScript, `ws`, `qrcode` and
+`electron-updater`.
 [docs/DESIGN.md](docs/DESIGN.md) covers the design and the protocol.
 
 ## Licence

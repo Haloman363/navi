@@ -604,16 +604,35 @@
     }
   });
 
+  // Short news from the player's side
+  var toastEl = document.getElementById('toast');
+  var toastTimer = 0;
+  function toast(text) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 5000);
+  }
+
   // Controller and keyboard picker
   var DEVICE_KEY = 'navi.device';
   var btnKeys = document.getElementById('btn-keys');
   var keysPanel = document.getElementById('keys-panel');
   var keysDevice = document.getElementById('keys-device');
   var keysPick = document.getElementById('keys-pick');
+  var btnCombo = document.getElementById('btn-combo');
+  btnCombo.addEventListener('click', function () {
+    btnCombo.setAttribute('aria-pressed', btnCombo.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+  });
 
   function renderKeys() {
     var spec = { device: keysDevice.value === 'key' ? 'key' : 'pad', ps: keysDevice.value === 'ps', lit: [] };
     keysPick.replaceChildren(Keys.svg(spec, function (token) {
+      if (btnCombo.getAttribute('aria-pressed') === 'true') {
+        var sofar = hintInput.value.trim();
+        hintInput.value = ((sofar ? sofar + ' > ' : '') + token.replace(/^\[\w+:/, '[')).slice(0, 200);
+        return;
+      }
       if (sendHint((token + ' ' + hintInput.value).slice(0, 200))) hintInput.value = '';
     }));
   }
@@ -649,7 +668,11 @@
     btn.setAttribute('aria-pressed', open ? 'true' : 'false');
   }
 
-  var panels = [[btnNotes, notesPanel], [btnStream, streamPanel], [btnKeys, keysPanel]];
+  var btnQuests = document.getElementById('btn-quests');
+  var questsPanel = document.getElementById('quests-panel');
+  var btnMore = document.getElementById('btn-more');
+  var morePanel = document.getElementById('more-panel');
+  var panels = [[btnNotes, notesPanel], [btnStream, streamPanel], [btnKeys, keysPanel], [btnQuests, questsPanel], [btnMore, morePanel]];
   function toggleOnly(panel) {
     var open = panel.hidden;
     panels.forEach(function (p) { setPanel(p[0], p[1], open && p[1] === panel); });
@@ -661,6 +684,11 @@
     toggleOnly(streamPanel);
     syncStreamInputs();
   });
+
+  btnQuests.addEventListener('click', function () { toggleOnly(questsPanel); });
+  btnMore.addEventListener('click', function () { toggleOnly(morePanel); });
+  document.getElementById('btn-quests-close').addEventListener('click', function () { setPanel(btnQuests, questsPanel, false); });
+  document.getElementById('btn-more-close').addEventListener('click', function () { setPanel(btnMore, morePanel, false); });
 
   btnNotesClose.addEventListener('click', function () {
     setPanel(btnNotes, notesPanel, false);
@@ -849,7 +877,17 @@
         btnAddRow.disabled = !selectedGame || draftItems.length >= 60;
       });
 
+      var teachBtn = document.createElement('button');
+      teachBtn.type = 'button';
+      teachBtn.className = 'btn-secondary';
+      teachBtn.textContent = 'Practice';
+      teachBtn.addEventListener('click', function () {
+        var msg = Keys.tag(formatNoteHint(draftItems[index].key, draftItems[index].text), keysDevice.value);
+        if (msg && !paused && conn && conn.send({ t: 'teach', text: msg })) toast('Navi will repeat this now and then');
+      });
+
       actions.appendChild(sendBtn);
+      actions.appendChild(teachBtn);
       actions.appendChild(delBtn);
 
       li.appendChild(keyInput);
@@ -946,8 +984,200 @@
     conn.send({ t: 'card', game: turnOn ? selectedGame : null });
   });
 
+  // Ready-made controls: added to the game's rows, never over them.
+  var packSelect = document.getElementById('pack-select');
+  Packs.PACKS.forEach(function (pack, i) {
+    var opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = pack.game;
+    packSelect.appendChild(opt);
+  });
+  packSelect.addEventListener('change', function () {
+    var pack = Packs.PACKS[packSelect.value];
+    packSelect.value = '';
+    if (!pack) return;
+    if (notesDirty && pack.game !== selectedGame && !window.confirm('Discard unsaved changes for ' + selectedGame + '?')) return;
+    var saved = Object.prototype.hasOwnProperty.call(serverNotes, pack.game);
+    if (pack.game !== selectedGame) {
+      selectedGame = pack.game;
+      draftItems = cloneItems(serverNotes[pack.game]);
+      draftIsNew = !saved;
+    }
+    Packs.rows(pack, keysDevice.value).forEach(function (row) {
+      var have = draftItems.some(function (it) { return it.key === row.key && it.text === row.text; });
+      if (!have && draftItems.length < 60) draftItems.push(row);
+    });
+    setDirty(true);
+    renderGameSelect();
+    renderNotesRows();
+    if (!saved) btnSaveNotes.click(); // a new game has nothing to overwrite
+  });
+
+  // Quests
+  var questForm = document.getElementById('quest-form');
+  var questInput = document.getElementById('quest-input');
+  var questsList = document.getElementById('quests-list');
+  var btnShowQuests = document.getElementById('btn-show-quests');
+  var quests = { show: false, items: [] };
+
+  function sendQuests(show, items) {
+    return Boolean(conn && conn.send({ t: 'quests', show: show, items: items }));
+  }
+
+  function renderQuests() {
+    btnShowQuests.setAttribute('aria-pressed', quests.show ? 'true' : 'false');
+    questsList.replaceChildren();
+    quests.items.forEach(function (item, index) {
+      var li = document.createElement('li');
+      li.className = 'quest-row';
+      var label = document.createElement('label');
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = item.done;
+      box.addEventListener('change', function () {
+        sendQuests(quests.show, quests.items.map(function (it, i) {
+          return i === index ? { text: it.text, done: box.checked } : it;
+        }));
+      });
+      var words = document.createElement('span');
+      words.textContent = item.text;
+      if (item.done) words.className = 'done';
+      label.append(box, words);
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'icon-btn';
+      del.textContent = '×';
+      del.setAttribute('aria-label', 'Remove ' + item.text);
+      del.addEventListener('click', function () {
+        sendQuests(quests.show, quests.items.filter(function (_, i) { return i !== index; }));
+      });
+      li.append(label, del);
+      questsList.appendChild(li);
+    });
+  }
+
+  btnShowQuests.addEventListener('click', function () { sendQuests(!quests.show, quests.items); });
+  questForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var text = questInput.value.trim();
+    if (!text) return;
+    if (quests.items.length >= 30) { toast('That is 30 quests. Remove one first.'); return; }
+    // The first quest also shows the list.
+    if (sendQuests(quests.show || !quests.items.length, quests.items.concat({ text: text, done: false }))) questInput.value = '';
+  });
+
+  // Cheers
+  ['Nice one!', 'You did it!', 'Great find!', 'So close!'].forEach(function (text) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.addEventListener('click', function () { if (conn) conn.send({ t: 'cheer', text: text }); });
+    document.getElementById('cheers').appendChild(b);
+  });
+
+  // Pictures are redrawn small, which also drops any location stored in a photo.
+  var pictureInput = document.getElementById('picture-input');
+  pictureInput.addEventListener('change', function () {
+    var file = pictureInput.files[0];
+    pictureInput.value = '';
+    if (!file) return;
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onerror = function () { URL.revokeObjectURL(url); toast('That file is not a picture this browser can open'); };
+    img.onload = function () {
+      var scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      var g = c.getContext('2d');
+      g.fillStyle = '#fff'; // JPEG has no transparency
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      var jpeg = '';
+      for (var q = 0.85; q > 0.2; q -= 0.15) {
+        jpeg = c.toDataURL('image/jpeg', q).split(',')[1];
+        if (jpeg.length < 900000) break;
+      }
+      if (paused) { toast('Paused by player'); return; }
+      if (jpeg.length < 900000 && conn && conn.send({ t: 'picture', jpeg: jpeg, keep: pinned })) toast('Picture sent');
+      else toast('Could not send that picture');
+    };
+    img.src = url;
+  });
+  document.getElementById('btn-picture-hide').addEventListener('click', function () {
+    if (conn) conn.send({ t: 'picture.hide' });
+  });
+
+  // Journal
+  var journalInput = document.getElementById('journal-input');
+  document.getElementById('journal-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (conn && conn.send({ t: 'journal', text: journalInput.value.trim() })) journalInput.value = '';
+  });
+
+  // Who I am, and how things look and sound on their PC
+  var ME_KEY = 'navi.me';
+  var meName = document.getElementById('me-name');
+  var meColor = document.getElementById('me-color');
+  try {
+    var me = JSON.parse(localStorage.getItem(ME_KEY)) || {};
+    meName.value = String(me.name || '').slice(0, 20);
+    meColor.value = me.color || '';
+  } catch (_) {}
+  function sendMe() {
+    if (conn) conn.send({ t: 'me', name: meName.value.trim(), color: meColor.value || null });
+  }
+  [meName, meColor].forEach(function (el) {
+    el.addEventListener('change', function () {
+      try { localStorage.setItem(ME_KEY, JSON.stringify({ name: meName.value.trim(), color: meColor.value })); } catch (_) {}
+      sendMe();
+    });
+  });
+
+  var setTrail = document.getElementById('set-trail');
+  var setSound = document.getElementById('set-sound');
+  var setVoice = document.getElementById('set-voice');
+  setTrail.addEventListener('change', function () { if (conn) conn.send({ t: 'settings', trail: setTrail.value }); });
+  setSound.addEventListener('change', function () { if (conn) conn.send({ t: 'settings', sound: setSound.value }); });
+  setVoice.addEventListener('click', function () {
+    if (conn) conn.send({ t: 'settings', voice: setVoice.getAttribute('aria-pressed') !== 'true' });
+  });
+
+  function renderMore(msg) {
+    var settings = msg.settings || {};
+    setTrail.value = settings.trail || 'sparks';
+    setSound.value = settings.sound || 'off';
+    setVoice.setAttribute('aria-pressed', settings.voice ? 'true' : 'false');
+
+    var guides = msg.guideList || [];
+    document.getElementById('helpers').textContent = guides.length > 1
+      ? 'Helping now: ' + guides.map(function (g) { return (g.name || 'Someone') + ' (' + g.color + ')'; }).join(', ')
+      : 'Others can help too: they scan the same QR code.';
+
+    var list = document.getElementById('teach-list');
+    list.replaceChildren();
+    (msg.teaching || []).forEach(function (lesson) {
+      var li = document.createElement('li');
+      li.className = 'quest-row';
+      var words = document.createElement('label');
+      words.textContent = Keys.spoken(lesson.text) + ' (' + lesson.left + ' left)';
+      var stop = document.createElement('button');
+      stop.type = 'button';
+      stop.className = 'btn-secondary';
+      stop.textContent = 'Stop';
+      stop.addEventListener('click', function () { if (conn) conn.send({ t: 'teach.stop', text: lesson.text }); });
+      li.append(words, stop);
+      list.appendChild(li);
+    });
+  }
+
   // The stage also changes size when a banner appears, not only with the window.
   new ResizeObserver(resize).observe(stageEl);
+  // Open panels stop above the dock, so Send stays in reach.
+  var dock = document.querySelector('.dock');
+  new ResizeObserver(function () {
+    document.documentElement.style.setProperty('--dock', dock.offsetHeight + 'px');
+  }).observe(dock);
   resize();
   renderGameSelect();
   renderNotesRows();
@@ -957,6 +1187,7 @@
       connected = true;
       fatalError = false;
       errorBanner.hidden = true;
+      sendMe();
       setStatus(paused ? 'Paused by player' : 'Connected', paused ? 'warn' : 'ok');
       updateStageMessage();
       framePending = false;
@@ -987,6 +1218,10 @@
         setStatus(isOver ? 'Overlay mode' : 'Connected', 'ok');
         scheduleNextFrame();
       }
+
+      quests = msg.quests || { show: false, items: [] };
+      renderQuests();
+      renderMore(msg);
 
       if (!notesDirty) {
         if (!selectedGame && cardGame && Object.prototype.hasOwnProperty.call(serverNotes, cardGame)) {
@@ -1023,6 +1258,13 @@
     },
     onHelp: function () {
       showHelp();
+    },
+    onReply: function (kind) {
+      toast({ ok: 'They got it', again: 'They asked to see it again. Navi replayed it.', where: 'They asked where. Point to it!' }[kind]);
+      try { if (kind === 'where' && navigator.vibrate) navigator.vibrate(120); } catch (_) {}
+    },
+    onSaved: function (ok) {
+      toast(ok ? 'Saved to the journal on their PC' : 'Could not save this moment');
     },
     onFrame: function (blob) {
       framePending = false;

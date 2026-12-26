@@ -40,6 +40,7 @@
   }
 
   function play(button) {
+    if (button.dataset.cheer) { Navi.cheer(screen, button.dataset.cheer); return; }
     strokes = [];
     var c = (button.dataset.circle || button.dataset.ping || '').split(',').map(Number);
     if (button.dataset.circle) add({ kind: 'circle', color: '#ffd83d', points: [[c[0], c[1]], [c[0] + c[2], c[1]]] });

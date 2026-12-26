@@ -35,8 +35,10 @@
       <div class="try">
         <button type="button" data-say="[pad:X] Strike the *crystal* to open the door" data-ping="0.8656,0.5056">Strike the crystal</button>
         <button type="button" data-say="[pad:R3] Crouch by the *steps*" data-circle="0.19,0.74,0.07">Crouch with R3</button>
+        <button type="button" data-say="Hold [LT] then tap [A] to *leap*">Leap with a combo</button>
         <button type="button" data-say="Hold [Shift] and [W] to run">Run with a keyboard</button>
         <button type="button" data-say="[ps:Triangle] Climb the *vines*" data-ping="0.79,0.36">Climb with Triangle</button>
+        <button type="button" data-cheer="You did it!">Cheer them on</button>
       </div>
       <div class="screen" id="screen">
         <img src="scene.svg" alt="A made-up game: a hooded traveller stands before a sealed temple door, with a glowing crystal among ruins to the right.">
@@ -50,6 +52,10 @@
       <div><span><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 5 6c0 5-3 6-5 3H7c-2 3-5 2-5-3a5 5 0 0 1 5-6zM8 10v4M6 12h4M16 12h.01"/></svg></span><h2>Show the button</h2><p>Write [R3] in a hint and a controller lights it up on their screen, and says where it is. Keyboards work too.</p></div>
       <div><span><svg viewBox="0 0 24 24"><path d="M6 4c-3 0-3 4 0 4h2v12h11c3 0 3-4 0-4V4zM12 8h4M12 12h4"/></svg></span><h2>Keep a quest log</h2><p>Save the controls each game never explains. Show the list, or send one line when it matters.</p></div>
       <div><span><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/></svg></span><h2>The player decides</h2><p>One shortcut asks for help. Another pauses Navi, which stops the drawing and stops sharing their screen.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4zM8 10.500l2.500 2.500L16 8"/></svg></span><h2>Hear back</h2><p>They answer “Got it”, “Show me again” or “Where?” from the keyboard or controller, without leaving the game.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 3 6M4 20v-5h5M12 8v4l3 2"/></svg></span><h2>Make it stick</h2><p>Practise a button, and Navi brings it back a few minutes later, then less and less often.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg></span><h2>Keep the memories</h2><p>Tick off quests, cheer the wins and save the best moments to a picture journal on their PC.</p></div>
+      <div><span><svg viewBox="0 0 24 24"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-6 10-6 10 0M13 15c3-2 8-1 8 4"/></svg></span><h2>Help together</h2><p>Friends and family can join in. Each helper gets a fairy of their own colour.</p></div>
     </section>
 
     <section id="setup" class="setup"><div class="frame">
@@ -64,6 +70,7 @@
 
     <section id="questions" class="questions">
       <h2>Questions</h2>
+      <details><summary>Which games have ready-made controls?</summary><p>Elden Ring, Hogwarts Legacy, Hollow Knight, It Takes Two, Minecraft, Palworld, Portal 2, Skyrim, Stardew Valley, The Witcher 3 and Valheim. They follow the default controls, so check them if yours are changed. You can write notes for any game.</p></details>
       <details><summary>Will anti-cheat software mind?</summary><p>Navi is an ordinary window and never touches the game itself. Some anti-cheat software may still object to overlays, so quit Navi before competitive online games.</p></details>
       <details><summary>Does it work outside my home?</summary><p>Use a VPN between the two PCs. Traffic isn’t encrypted, and anyone with the pairing link can see and draw on the player’s screen, so don’t open the port to the internet.</p></details>
       <details><summary>Will my mouse move theirs?</summary><p>Moonlight normally sends your mouse and keyboard along. If you only watch, turn off mouse, keyboard and controller input in Sunshine’s settings.</p></details>
