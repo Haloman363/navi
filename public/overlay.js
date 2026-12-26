@@ -37,6 +37,34 @@
   var recent = []; // latest marks, for "Show me again"
   var PICTURE_LIFE = 12000;
 
+  // Second-screen mode: the same parts on the player's phone or tablet (player.html).
+  var second = document.body.classList.contains('second');
+  var stageEl = document.getElementById('stage');
+  var shotEl = document.getElementById('shot');
+  var idleEl = document.getElementById('idle');
+
+  // Where the game is on this page. The overlay lies right on top of it.
+  function area() {
+    if (!second) return { x: 0, y: 0, w: viewW, h: viewH };
+    var r = stageEl.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+
+  function askFrame() {
+    if (second && strokes.size && conn) conn.send({ t: 'frame' });
+  }
+
+  function syncStage() {
+    if (!second || stageEl.hidden === !strokes.size) return;
+    stageEl.hidden = !strokes.size;
+    if (stageEl.hidden) setShot(null); else askFrame();
+  }
+
+  function setShot(url) {
+    if (shotEl.src) URL.revokeObjectURL(shotEl.src);
+    if (url) shotEl.src = url; else shotEl.removeAttribute('src');
+  }
+
   function guideOf(by) {
     return guides.find(function (g) { return g.id === by; }) || null;
   }
@@ -62,6 +90,7 @@
     canvas.height = Math.max(1, Math.round(viewH * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     renderFrame(performance.now());
+    if (second) moveFairy();
   }
 
   function hasCard() {
@@ -78,6 +107,7 @@
 
   // Each fairy goes to its guide's newest mark, else to the corner of their hint.
   function moveFairy() {
+    syncStage();
     var spots = new Map();
     if (hasHint) {
       var box = hintEl.getBoundingClientRect();
@@ -86,7 +116,7 @@
     strokes.forEach(function (entry) {
       var fairy = fairyOf(entry.stroke.by), spot = spots.get(fairy);
       if (spot && spot.at > entry.updatedAt) return;
-      var p = Navi.perch(entry.stroke, { x: 0, y: 0, w: viewW, h: viewH });
+      var p = Navi.perch(entry.stroke, area());
       spots.set(fairy, { at: entry.updatedAt, x: p[0], y: p[1] });
     });
     fairies.forEach(function (fairy) {
@@ -104,7 +134,7 @@
 
   function renderFrame(now) {
     ctx.clearRect(0, 0, viewW, viewH);
-    var rect = { x: 0, y: 0, w: viewW, h: viewH };
+    var rect = area();
     var still = Navi.reducedMotion();
     var needsMore = false;
     var expired = [];
@@ -173,6 +203,7 @@
     hasHint = true;
     moveFairy();
     syncVisible();
+    if (second) return; // stays until the next one, or "Got it"
 
     hintFadeTimer = setTimeout(function () {
       hintFadeTimer = null;
@@ -253,7 +284,7 @@
   // The controller. This page keeps running while its window is hidden.
   var padHeld = {};
   setInterval(function () {
-    if (!settings.pad || !navigator.getGamepads) return;
+    if (second || !settings.pad || !navigator.getGamepads) return;
     Array.prototype.forEach.call(navigator.getGamepads(), function (pad) {
       if (!pad || pad.mapping !== 'standard') return;
       var kind = Navi.padReply(pad.buttons);
@@ -326,11 +357,16 @@
   conn = Navi.connect('overlay', {
     onState: function (msg) {
       var wasPaused = paused;
-      paused = Boolean(msg.paused);
-      document.body.classList.toggle('hint-top', Boolean(msg.hintTop));
-      notes = (msg.notes && typeof msg.notes === 'object') ? msg.notes : {};
       settings = msg.settings || {};
       guides = Array.isArray(msg.guideList) ? msg.guideList : [];
+      paused = Boolean(msg.paused);
+      document.body.classList.toggle('hint-top', Boolean(msg.hintTop));
+      if (second) {
+        document.getElementById('pause').setAttribute('aria-pressed', paused ? 'true' : 'false');
+        idleEl.textContent = paused ? 'Paused' : guides.length ? 'Your guide is watching over you' : 'Waiting for your guide';
+        if (msg.screen) stageEl.style.aspectRatio = msg.screen.w + ' / ' + msg.screen.h;
+      }
+      notes = (msg.notes && typeof msg.notes === 'object') ? msg.notes : {};
       fairies.forEach(function (fairy, id) {
         if (id && !guideOf(id)) { fairy.remove(); fairies.delete(id); }
       });
@@ -381,6 +417,7 @@
       showHint(msg.text, msg.by);
       if (msg.by) lastHint = msg; // not Navi's own messages
       if (msg.by) speak(msg.text);
+      if (second && navigator.vibrate) navigator.vibrate(80);
       Navi.play(settings.sound);
     },
     onCheer: function (msg) {
@@ -391,7 +428,7 @@
       clearTimeout(pictureTimer);
       pictureEl.firstElementChild.src = 'data:image/jpeg;base64,' + msg.jpeg;
       pictureEl.hidden = false;
-      if (!msg.keep) pictureTimer = setTimeout(hidePicture, PICTURE_LIFE);
+      if (!msg.keep && !second) pictureTimer = setTimeout(hidePicture, PICTURE_LIFE);
       Navi.play(settings.sound);
       syncVisible();
     },
@@ -399,9 +436,29 @@
     onSaved: function (ok) {
       toast(ok ? 'Saved to your journal' : 'Could not save this moment');
     },
-    onClose: function () {
+    onFrame: function (blob) {
+      if (second && strokes.size) setShot(URL.createObjectURL(blob));
+    },
+    onError: function () {
+      if (second) idleEl.textContent = 'This link no longer works. Scan the code again.';
+    },
+    onClose: function (info) {
       clearAll();
       lastVisible = false;
+      if (second && !info.fatal) idleEl.textContent = 'Looking for Navi…';
     }
   });
+
+  if (second) {
+    setInterval(askFrame, 700);
+    document.querySelectorAll('[data-reply]').forEach(function (b) {
+      b.addEventListener('click', function () { conn.send({ t: 'reply', kind: b.dataset.reply }); });
+    });
+    document.getElementById('pause').addEventListener('click', function () { conn.send({ t: 'pause', on: !paused }); });
+    document.getElementById('begin').addEventListener('click', function () {
+      document.getElementById('start').hidden = true;
+      // Phones only allow speech that began with a tap.
+      if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+    });
+  }
 })();

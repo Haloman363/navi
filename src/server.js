@@ -23,9 +23,11 @@ const CHOICES = {
   voice: [false, true],
   pad: [true, false],
   updates: [true, false],
+  safe: [true, false],
+  second: [false, true],
 };
 const GUIDE_SETTINGS = ['color', 'trail', 'sound', 'voice']; // the rest is for the player only
-const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', voice: false, pad: true, updates: true };
+const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', voice: false, pad: true, updates: true, safe: true, second: false };
 
 // A taught hint comes back after each of these gaps, then stops.
 const TEACH_GAPS_MS = [2, 5, 12, 30].map((m) => m * 60000);
@@ -252,6 +254,8 @@ function resolveStaticFile(reqUrl) {
   let target;
   if (pathname === '/') {
     target = path.join(PUBLIC_DIR, 'guide.html');
+  } else if (pathname === '/player') {
+    target = path.join(PUBLIC_DIR, 'player.html');
   } else if (pathname === '/overlay') {
     target = path.join(PUBLIC_DIR, 'overlay.html');
   } else {
@@ -285,6 +289,7 @@ function createServer({
   getFrame,
   saveMoment,
   screen,
+  secondScreen = false,
   teachGaps = TEACH_GAPS_MS,
   teachQuiet = TEACH_QUIET_MS,
 } = {}) {
@@ -293,6 +298,7 @@ function createServer({
   const notes = loadNotes(dataDir);
 
   let paused = false;
+  let blocked = null; // name of the anti-cheat that made Navi step aside
   let card = null;
   let hintTop = false;
   let quests = validateQuests(loadJson(dataDir, 'quests.json')) || { show: false, items: [] };
@@ -308,6 +314,9 @@ function createServer({
       : { w: 1920, h: 1080 };
 
   const clients = new Set();
+
+  // Nothing is drawn and no picture leaves the PC.
+  const closed = () => paused || blocked !== null;
 
   function setVisible(next) {
     const on = Boolean(next);
@@ -356,7 +365,9 @@ function createServer({
     const list = guideList();
     return JSON.stringify({
       t: 'state',
-      paused,
+      paused: closed(),
+      blocked,
+      secondScreen,
       card,
       hintTop,
       notes,
@@ -398,7 +409,7 @@ function createServer({
   // One due hint at a time, never on top of another.
   function teachTick() {
     const now = Date.now();
-    if (paused || overlayCount() === 0 || now - lastSaid.at < teachQuiet) return;
+    if (closed() || overlayCount() === 0 || now - lastSaid.at < teachQuiet) return;
     const entry = teaching.find((e) => e.due <= now);
     if (!entry) return;
     say(null, entry.text, entry.by);
@@ -442,7 +453,7 @@ function createServer({
   }
 
   function keepMoment(text) {
-    if (paused || savingMoment || typeof saveMoment !== 'function') {
+    if (closed() || savingMoment || typeof saveMoment !== 'function') {
       if (!savingMoment) broadcastAll({ t: 'saved', ok: false });
       return;
     }
@@ -460,7 +471,7 @@ function createServer({
 
   function handleFrame(client) {
     if (client.frameInFlight) return;
-    if (paused) {
+    if (closed()) {
       sendJson(client, { t: 'noframe', reason: 'paused' });
       return;
     }
@@ -474,7 +485,7 @@ function createServer({
       .then(
         (buf) => {
           if (client.ws.readyState !== WebSocket.OPEN) return;
-          if (paused) {
+          if (closed()) {
             sendJson(client, { t: 'noframe', reason: 'paused' });
           } else if (Buffer.isBuffer(buf) && buf.length > 0) {
             client.ws.send(buf, { binary: true });
@@ -634,14 +645,18 @@ function createServer({
         if (msg.t === 'visible' && typeof msg.on === 'boolean') {
           setVisible(msg.on);
         } else if (msg.t === 'reply') {
-          reply(msg.kind); // from the controller
+          reply(msg.kind); // from the controller, or the player's page
+        } else if (msg.t === 'pause' && typeof msg.on === 'boolean') {
+          emitter.setPaused(msg.on);
+        } else if (msg.t === 'frame' && secondScreen) {
+          handleFrame(client);
         }
         return;
       }
 
       switch (msg.t) {
         case 'stroke': {
-          if (paused) return;
+          if (closed()) return;
           const clean = validateStroke(msg);
           if (clean) relay(client, { ...clean, by: client.id });
           break;
@@ -655,17 +670,17 @@ function createServer({
           break;
         }
         case 'say': {
-          if (paused) return;
+          if (closed()) return;
           if (isText(msg.text, 200)) say(client, msg.text, client.id);
           break;
         }
         case 'cheer': {
-          if (paused) return;
+          if (closed()) return;
           if (isText(msg.text, 40)) relay(client, { t: 'cheer', text: msg.text, by: client.id });
           break;
         }
         case 'picture': {
-          if (paused) return;
+          if (closed()) return;
           if (typeof msg.jpeg !== 'string' || typeof msg.keep !== 'boolean' || !JPEG_RE.test(msg.jpeg)) return;
           for (const c of clients) {
             if (c.role === 'overlay') sendJson(c, { t: 'picture', jpeg: msg.jpeg, keep: msg.keep, by: client.id });
@@ -677,7 +692,7 @@ function createServer({
           break;
         }
         case 'teach': {
-          if (paused || !isText(msg.text, 200)) return;
+          if (closed() || !isText(msg.text, 200)) return;
           teaching = teaching.filter((e) => e.text !== msg.text);
           if (teaching.length >= 10) teaching.shift();
           teaching.push({ text: msg.text, by: client.id, step: 0, due: Date.now() + teachGaps[0] });
@@ -789,6 +804,15 @@ function createServer({
     if (paused) broadcastAll({ t: 'clear' });
     // Hints that came due meanwhile return one by one, not all at once.
     else teaching.forEach((e, i) => { e.due = Math.max(e.due, Date.now() + teachQuiet * (i + 1)); });
+    broadcastState();
+    emitter.emit('paused', paused);
+  };
+
+  emitter.setBlocked = function setBlocked(name) {
+    const value = name || null;
+    if (value === blocked) return;
+    blocked = value;
+    if (blocked) broadcastAll({ t: 'clear' });
     broadcastState();
   };
 

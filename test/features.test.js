@@ -86,7 +86,7 @@ test('quests and settings are checked and survive a restart', async (t) => {
   const state = (await box.join('guide')).last('state');
   assert.deepEqual(state.quests, { show: true, items });
   // Guides cannot change the player's own switches; the player can.
-  assert.deepEqual(state.settings, { color: 'rose', trail: 'stars', sound: 'off', voice: false, pad: false, updates: true });
+  assert.deepEqual(state.settings, { color: 'rose', trail: 'stars', sound: 'off', voice: false, pad: false, updates: true, safe: true, second: false });
 });
 
 test('a practised hint returns less and less often, then stops', async (t) => {
@@ -154,4 +154,35 @@ test('saving a moment reports success, failure and pause', async (t) => {
   guide.send({ t: 'journal', text: 'secret' });
   assert.equal(await next(3), false);
   assert.equal(saved.length, 1);
+});
+
+test('safe mode stops drawing and pictures, and names the reason', async (t) => {
+  let frames = 0;
+  const box = await setup(t, { getFrame: async () => { frames += 1; return Buffer.from('x'); } });
+  const overlay = await box.join('overlay'), guide = await box.join('guide');
+  box.server.setBlocked('BattlEye');
+  await guide.until(() => guide.last('state').blocked === 'BattlEye');
+  assert.equal(guide.last('state').paused, true);
+  box.server.setPaused(true);
+  box.server.setPaused(false); // resuming must not lift safe mode
+  guide.send({ t: 'say', text: 'hi' });
+  guide.send({ t: 'frame' });
+  await guide.until(() => guide.last('noframe'));
+  assert.equal(frames, 0);
+  assert.equal(overlay.of('say').length, 0);
+  box.server.setBlocked(null);
+  await guide.until(() => guide.last('state').paused === false);
+});
+
+test('only in second-screen mode can the player\'s page ask for the picture', async (t) => {
+  for (const secondScreen of [false, true]) {
+    let frames = 0;
+    const box = await setup(t, { secondScreen, getFrame: async () => { frames += 1; return null; } });
+    const player = await box.join('overlay');
+    player.send({ t: 'frame' });
+    player.send({ t: 'pause', on: true });
+    await player.until(() => player.last('state').paused);
+    assert.equal(frames, secondScreen ? 1 : 0);
+    assert.equal(player.last('state').secondScreen, secondScreen);
+  }
 });

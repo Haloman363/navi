@@ -12,8 +12,15 @@
 - [x] 10. **Adventure journal:** keep screenshots with the drawings on them
 - [x] 11. **Automatic updates**
 - [x] 12. **More than one helper:** each guide has a name and a fairy colour
+- [x] 13. **Second-screen mode:** nothing runs on the player's PC; hints go to a phone or tablet
+- [x] 14. **Safe mode:** Navi steps aside while anti-cheat software runs
+- [ ] 15. **Signed Windows app** (needs an application to SignPath)
+- [ ] 16. **List of games people have tested**
 
 ## Still to check by hand
+
+- [ ] Safe mode with real anti-cheat on Windows
+- [ ] Second-screen mode with a real Moonlight window, on Windows and on Wayland
 
 - [ ] A real game on a Windows PC, in borderless mode
 - [ ] The overlay seen through Moonlight and Sunshine
@@ -23,4 +30,6 @@
 ## Not planned
 
 - Marks that follow moving objects, and AI that reads the screen: heavy, and often wrong.
+- Hiding Navi from anti-cheat software or from screen capture: that is how cheats behave.
+- Injecting into games or reading their memory.
 - Pressing buttons for the player: that is what anti-cheat software looks for.

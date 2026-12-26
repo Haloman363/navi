@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Navi capture</title>
+<video id="video" muted autoplay></video>
+<script>
+  // Second-screen mode: keeps one capture of the Moonlight window open and hands out pictures.
+  var video = document.getElementById('video'), track = null;
+  async function start() {
+    var stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false });
+    track = stream.getVideoTracks()[0];
+    video.srcObject = stream;
+    await video.play();
+    return true;
+  }
+  function grab(maxWidth, quality) {
+    if (!track || track.readyState !== 'live' || !video.videoWidth) return null;
+    var scale = Math.min(1, maxWidth / video.videoWidth), c = document.createElement('canvas');
+    c.width = Math.round(video.videoWidth * scale);
+    c.height = Math.round(video.videoHeight * scale);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    return { w: video.videoWidth, h: video.videoHeight, jpeg: c.toDataURL('image/jpeg', quality).split(',')[1] };
+  }
+</script>

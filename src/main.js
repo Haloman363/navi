@@ -1,6 +1,6 @@
 'use strict';
 
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -19,12 +19,25 @@ const {
 const QRCode = require('qrcode');
 const { createServer, CHOICES } = require('./server');
 const { addToJournal } = require('./journal');
+const { checkAntiCheat } = require('./anticheat');
+const { createCapture } = require('./capture');
 
 const guideFlagIdx = process.argv.indexOf('--guide');
 const isGuideMode = guideFlagIdx !== -1;
 
+// Second-screen mode: Navi runs on the helper's PC, and the player looks at a phone or tablet.
+// Nothing of Navi runs on the player's PC.
+function readSecond() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8')).second === true;
+  } catch {
+    return false;
+  }
+}
+const isSecond = !isGuideMode && readSecond();
+
 if (!isGuideMode && process.platform === 'linux') {
-  app.commandLine.appendSwitch('ozone-platform', 'x11');
+  if (!isSecond) app.commandLine.appendSwitch('ozone-platform', 'x11'); // the overlay needs it
   app.commandLine.appendSwitch('enable-speech-dispatcher'); // spoken hints
 }
 
@@ -362,8 +375,56 @@ function runHostMode() {
   let update = null; // { version, install }
   const journalDir = () => path.join(app.getPath('pictures'), 'Navi Journal');
 
+  let capture = null; // second-screen mode only
+
+  // How to start this same program again.
+  function self() {
+    const file = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    return { file, args: app.isPackaged ? [] : [app.getAppPath()] };
+  }
+
+  function switchMode() {
+    if (!server) return;
+    server.setSettings({ second: !isSecond });
+    const { file, args } = self();
+    app.relaunch({ execPath: file, args });
+    app.quit();
+  }
+
+  function drawOverMoonlight() {
+    if (!server) return;
+    const { file, args } = self();
+    const child = spawn(file, [...args, '--guide', `http://127.0.0.1:${server.port}/#${server.token}`], { detached: true, stdio: 'ignore' });
+    child.on('error', (err) => console.warn('Could not open the drawing window:', err.message));
+    child.unref();
+  }
+
+  // Closes everything an anti-cheat might object to while one is running.
+  let looking = false;
+  let clearChecks = 0;
+  let safeName = null;
+  async function lookForAntiCheat() {
+    if (looking || !server) return;
+    looking = true;
+    const found = server.settings.safe ? await checkAntiCheat() : null;
+    looking = false;
+    if (!server || found === undefined) return;
+    clearChecks = found ? 0 : clearChecks + 1;
+    if (found === safeName || (!found && safeName && server.settings.safe && clearChecks < 2)) return; // a restart is not the end
+    safeName = found;
+    server.setBlocked(found);
+    if (found) {
+      globalShortcut.unregisterAll();
+      if (overlay) overlay.destroy();
+    } else {
+      createOverlay();
+      registerShortcuts();
+    }
+    updateTrayMenu();
+  }
+
   async function saveMoment({ text, game }) {
-    const jpeg = await getFrame(Infinity, 90);
+    const jpeg = capture ? await capture.frame(Infinity, 0.9) : await getFrame(Infinity, 90);
     if (!jpeg) return false;
     addToJournal(journalDir(), { jpeg, text, game });
     return true;
@@ -413,11 +474,20 @@ function runHostMode() {
           updateTrayMenu();
         },
       },
+      ...(isSecond
+        ? [
+            { label: 'Draw over Moonlight on this PC', click: drawOverMoonlight },
+            { label: 'Choose the game window again', click: () => capture && capture.choose() },
+          ]
+        : []),
+      ...(safeName ? [{ label: `Safe mode: ${safeName} is running`, enabled: false }] : []),
+      ...(isSecond ? [] : [
       { type: 'separator' },
       { label: 'Ask for help (Ctrl+Alt+H)', click: () => server && server.help() },
       { label: 'Got it (Ctrl+Alt+G)', click: () => server && server.reply('ok') },
       { label: 'Show me again (Ctrl+Alt+A)', click: () => server && server.reply('again') },
       { label: 'Where? (Ctrl+Alt+W)', click: () => server && server.reply('where') },
+      ]),
       { type: 'separator' },
       { label: 'Save this moment (Ctrl+Alt+J)', click: () => server && server.keepMoment() },
       { label: 'Open adventure journal', click: openJournal },
@@ -427,7 +497,8 @@ function runHostMode() {
         submenu: [choose('Colour', 'color'), choose('Trail', 'trail'), choose('Sound', 'sound')],
       },
       toggle('Read hints aloud', 'voice'),
-      toggle('Reply with the controller (View + D-pad)', 'pad'),
+      ...(isSecond ? [] : [toggle('Reply with the controller (View + D-pad)', 'pad'), toggle('Safe mode when anti-cheat runs', 'safe')]),
+      { label: 'Second-screen mode (run Navi on the helper\'s PC)', type: 'checkbox', checked: isSecond, click: switchMode },
       toggle('Update automatically', 'updates'),
       ...(update ? [{ label: `Restart to update to ${update.version}`, click: update.install }] : []),
       { type: 'separator' },
@@ -437,7 +508,7 @@ function runHostMode() {
       },
     ]);
     tray.setContextMenu(menu);
-    tray.setToolTip(paused ? 'Navi (Paused)' : 'Navi');
+    tray.setToolTip(safeName ? `Navi (Safe mode: ${safeName})` : paused ? 'Navi (Paused)' : 'Navi');
   }
 
   async function openPairWindow() {
@@ -449,14 +520,14 @@ function runHostMode() {
     }
 
     const lanAddrs = getLanIpv4Addresses();
-    const links = (lanAddrs.length ? lanAddrs : ['127.0.0.1']).map(
-      (ip) => `http://${ip}:${server.port}/#${server.token}`
-    );
+    const hosts = lanAddrs.length ? lanAddrs : ['127.0.0.1'];
+    const pages = isSecond ? [['For the player\'s phone or tablet', 'player'], ['For you and other helpers', '']] : [['', '']];
+    const links = pages.flatMap(([, page]) => hosts.map((ip) => `http://${ip}:${server.port}/${page}#${server.token}`));
     const items = [];
     for (let i = 0; i < links.length; i += 1) {
       const qr = await QRCode.toDataURL(links[i], { width: 200, margin: 2 });
       items.push(
-        `<div class="card">
+        `${pages[i / hosts.length] && pages[i / hosts.length][0] ? `<h2>${escapeHtml(pages[i / hosts.length][0])}</h2>` : ''}<div class="card">
           <img src="${qr}" width="200" height="200" alt="Pairing QR code">
           <div class="row">
             <input type="text" readonly value="${escapeHtml(links[i])}">
@@ -478,6 +549,8 @@ function runHostMode() {
 <style>
   body { font-family: 'Alegreya Sans', 'Trebuchet MS', system-ui, sans-serif; margin: 0; padding: 18px; background: #123a2c; color: #fdf6d8; }
   h1 { font-size: 16px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: #e9c75a; }
+  .mode a { color: #7fe0ff; }
   p { font-size: 13px; color: #c9d6b8; margin: 0 0 14px; }
   .card { background: #0b2a22; border-radius: 10px; padding: 14px; margin-bottom: 12px; text-align: center; }
   img { background: #fff; border-radius: 6px; display: block; margin: 0 auto 10px; }
@@ -490,12 +563,15 @@ function runHostMode() {
   <h1>Pair a device</h1>
   <p>${escapeHtml(note)}</p>
   ${items.join('\n')}
+  <p class="mode">${isSecond
+    ? 'Second-screen mode is on: run this on the helper\'s PC, next to Moonlight. <a href="http://copy.invalid/?mode=1">Go back to the overlay</a>'
+    : 'Playing online with anti-cheat? Run Navi on the helper\'s PC instead, and <a href="http://copy.invalid/?mode=1">use second-screen mode</a>.'}</p>
 </body>
 </html>`;
 
     pairWin = new BrowserWindow({
       width: 440,
-      height: Math.min(720, 140 + links.length * 290),
+      height: Math.min(720, 200 + links.length * 290),
       autoHideMenuBar: true,
       title: 'Pair a device',
       webPreferences: {
@@ -510,6 +586,10 @@ function runHostMode() {
       try {
         const u = new URL(navUrl);
         if (u.host === 'copy.invalid') {
+          if (u.searchParams.has('mode')) {
+            switchMode();
+            return;
+          }
           const idx = Number(u.searchParams.get('i'));
           if (Number.isInteger(idx) && idx >= 0 && idx < links.length) {
             clipboard.writeText(links[idx]);
@@ -560,6 +640,9 @@ function runHostMode() {
     });
     markGamescopeOverlay(overlay);
 
+  }
+
+  function followServer() {
     server.on('visible', (on) => {
       if (!overlay || overlay.isDestroyed()) return;
       if (on) {
@@ -595,6 +678,7 @@ function runHostMode() {
       ],
     ];
     for (const [accel, handler] of bindings) {
+      if (isSecond && /[HGAW]$/.test(accel)) continue; // the player has buttons for these
       try {
         const ok = globalShortcut.register(accel, handler);
         if (!ok) console.warn(`Could not register global shortcut ${accel}`);
@@ -633,9 +717,10 @@ function runHostMode() {
     try {
       server = await createServer({
         dataDir: userData,
-        getFrame: () => getFrame(),
+        getFrame: () => (capture ? capture.frame() : getFrame()),
         saveMoment,
-        screen: primaryScreenSize(),
+        screen: isSecond ? undefined : primaryScreenSize(),
+        secondScreen: isSecond,
       });
     } catch (err) {
       const message =
@@ -647,9 +732,22 @@ function runHostMode() {
       return;
     }
 
-    createOverlay();
-    registerShortcuts();
+    if (isSecond) {
+      capture = createCapture((size) => server && server.setScreen(size));
+      registerShortcuts();
+    } else {
+      followServer();
+      // Look before the overlay opens for the first time.
+      await lookForAntiCheat();
+      if (!server) return;
+      if (!safeName) {
+        createOverlay();
+        registerShortcuts();
+      }
+      setInterval(lookForAntiCheat, 10000);
+    }
     server.on('settings', updateTrayMenu);
+    server.on('paused', updateTrayMenu);
     if (server.settings.updates) {
       checkForUpdates((version, install) => {
         update = { version, install };

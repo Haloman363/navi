@@ -56,6 +56,21 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 - **Phone or tablet:** scan the QR code.
 - **PC, on top of Moonlight:** start Navi with `--guide "<pairing link>"`. Run Moonlight borderless, not fullscreen.
 
+### Online games
+
+For games with anti-cheat, use **second-screen mode**, where nothing of Navi runs on the player's PC:
+
+1. Quit Navi on the player's PC. Start it on **your** PC instead, next to Moonlight.
+2. In the pairing window, choose **use second-screen mode**.
+3. The player scans the first code with a phone or tablet and puts it beside their screen. You scan the second, or pick
+   **Draw over Moonlight on this PC** in Navi's tray menu.
+
+Navi shares only the Moonlight window. On Linux with Wayland, the system asks you which window to share.
+
+If Navi does run on the player's PC, **safe mode** closes the overlay and stops screen capture and controller reading
+when it finds a known anti-cheat. It checks every 10 seconds and cannot know them all, so it is a safety net: quit Navi
+before you start the game. Some games ban outside help of any kind, so check their rules too.
+
 | Shortcut | Who | What it does |
 |---|---|---|
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Player | Ask for help |
@@ -81,8 +96,8 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
 
 - **Network:** keep Navi on a trusted home network or a VPN. Traffic is not encrypted, and anyone with the pairing
   link can see and draw on the player's screen. Do not forward its port to the internet.
-- **Anti-cheat:** Navi is an ordinary window and does not inject into games. Some anti-cheat software may still
-  object to overlays, so quit Navi before competitive online games.
+- **Anti-cheat:** Navi never injects into games, reads their memory or presses buttons. No overlay is safe in every
+  game, though, so read [Online games](#online-games) first.
 - **Updates:** Navi asks GitHub for a newer version when it starts, and installs it when it closes. The player can turn
   this off in the tray menu. The portable version does not update itself.
 - **Linux:** desktops need XWayland. Steam game mode support is experimental and needs `xprop`.

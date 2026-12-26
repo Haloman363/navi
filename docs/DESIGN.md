@@ -20,6 +20,11 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
   on the same WebSocket. Runtime dependencies: `ws`, `qrcode` and `electron-updater`.
 - **No injection.** The overlay is an ordinary topmost window. Games must run borderless or windowed.
   The overlay is hidden whenever it has nothing to show.
+- **Never hide.** Navi does not disguise itself or avoid screen capture. With anti-cheat around, it steps aside.
+- **Second-screen mode** (`settings.second`) runs the same server on the helper's PC, without an overlay window. The
+  picture comes from the Moonlight window only, never the whole desktop, unless the helper picks that on Wayland.
+- **Safe mode** (`settings.safe`, on by default) looks at the list of running programs at start and every 10 s. While a
+  known anti-cheat runs, the overlay window is destroyed, shortcuts are released, and the server acts as if paused.
 - **The player is in charge.** The player can pause Navi at any time. While paused, nothing is drawn and no
   screen image is sent.
 
@@ -33,6 +38,9 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 | `public/guide.html`, `guide.js` | Guide page, for a phone or as the window over Moonlight. |
 | `public/keys.js`, `keys.css` | Finds button names in a hint and draws a controller or keyboard with them lit. |
 | `public/packs.js` | Ready-made controls for popular games. |
+| `src/anticheat.js` | Finds running anti-cheat software by program name. |
+| `src/capture.js`, `capture.html` | Second-screen mode: pictures of the Moonlight window on the helper's PC. |
+| `public/player.html`, `player.css` | Second-screen mode: the player's page. Runs `overlay.js`. |
 | `src/journal.js` | Saves screenshots with captions, and the page that shows them. |
 | `public/theme.css`, `fairy.svg`, `frame.svg`, `fonts/` | The look shared by overlay, guide and website. |
 | `public/overlay.html`, `overlay.js` | What the player sees. |
@@ -46,6 +54,7 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 - `setPaused(bool)`, `paused`
 - `help()` sends `help` to guides; `reply(kind)` sends an answer, `ok`, `again`, `where` or `help`
 - `settings`, `setSettings(partial)`, and event `settings` after a change
+- `setBlocked(name or null)` turns safe mode on or off; option `secondScreen` says which mode this is
 - `keepMoment()` saves the screen to the journal through `saveMoment({text, game})`, which resolves to true or false
 - `setScreen({w,h})`
 - event `visible` (bool): the overlay has or does not have something to show
@@ -55,7 +64,7 @@ If `token` is omitted it is loaded from `dataDir/token`, or created there (32 he
 
 ## HTTP
 
-`GET /` serves guide.html, `GET /overlay` serves overlay.html, other paths serve files inside `public/` only.
+`GET /` serves guide.html, `GET /overlay` serves overlay.html, `GET /player` serves player.html, other paths serve files inside `public/` only.
 No secret or screen data is ever available over plain HTTP routes. The pairing link is `http://<ip>:<port>/#<token>`;
 the fragment is never sent in an HTTP request.
 
@@ -81,19 +90,19 @@ Client to server:
 | `{t:'quests', show, items:[{text,done}]}` | Replace the quest list. Up to 30, text max 100 |
 | `{t:'teach', text}`, `{t:'teach.stop', text}` | Say it now, then again after 2, 5, 12 and 30 minutes. Up to 10 at a time, in memory only |
 | `{t:'me', name, color}` | Guide's name, max 20, and fairy colour or `null` for automatic |
-| `{t:'settings', color, trail, sound, voice}` | Any subset. Guides cannot change `pad` or `updates` |
+| `{t:'settings', color, trail, sound, voice}` | Any subset. Guides cannot change `pad`, `updates`, `safe` or `second` |
 | `{t:'journal', text}` | Save the player's screen with a caption, max 120 |
-| `{t:'reply', kind}` | Overlay role only: the player's answer from a controller |
+| `{t:'reply', kind}`, `{t:'pause', on}` | Overlay role only: the player's answer, and their Pause button |
 | `{t:'frame'}` | Ask for one screen image; at most one outstanding per client |
 | `{t:'visible', on}` | Overlay role only |
 
-`id` is 1..64 chars, `color` is `#rrggbb`. Only role `guide` may send anything other than `visible` and `reply`.
+`id` is 1..64 chars, `color` is `#rrggbb`. Only role `guide` may send anything other than `visible`, `reply` and `pause`, plus `frame` in second-screen mode.
 
 Server to client:
 
 | Message | Meaning |
 |---|---|
-| `{t:'state', paused, card, hintTop, notes:{game:[{key,text}]}, quests, settings, teaching:[{text,left}], screen:{w,h}, guides, guideList:[{id,name,color}]}` | After hello and after every change |
+| `{t:'state', paused, blocked, secondScreen, card, hintTop, notes:{game:[{key,text}]}, quests, settings, teaching:[{text,left}], screen:{w,h}, guides, guideList:[{id,name,color}]}` | After hello and after every change |
 | `stroke`, `remove`, `clear`, `say`, `cheer` | Relayed to every other authenticated client. All but `remove` and `clear` carry `by`, the guide's id |
 | `{t:'reply', kind}` | The player's answer, to everyone |
 | `{t:'saved', ok}` | A moment was, or could not be, saved to the journal |

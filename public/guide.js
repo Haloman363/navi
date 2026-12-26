@@ -60,6 +60,8 @@
   var connected = false;
   var fatalError = false;
   var paused = false;
+  var pausedText = 'Paused by player';
+  var secondScreen = false;
   var screen = { w: 1920, h: 1080 };
   var customStream = loadStreamSize();
   var stageW = 1;
@@ -174,13 +176,15 @@
       stageMessage.textContent = 'Disconnected — reconnecting…';
       stageMessage.hidden = false;
     } else if (paused) {
-      stageMessage.textContent = 'Paused by player';
+      stageMessage.textContent = pausedText;
       stageMessage.hidden = false;
     } else if (noFrameReason === 'paused') {
-      stageMessage.textContent = 'Paused by player';
+      stageMessage.textContent = pausedText;
       stageMessage.hidden = false;
     } else if (noFrameReason === 'unavailable' && !currentImg) {
-      stageMessage.textContent = 'Screen capture unavailable — you can still draw here';
+      stageMessage.textContent = secondScreen
+        ? 'Start the stream in Moonlight on the PC that runs Navi'
+        : 'Screen capture unavailable — you can still draw here';
       stageMessage.hidden = false;
     } else if (!currentImg) {
       stageMessage.textContent = 'Waiting for screen image — you can still draw here';
@@ -1098,7 +1102,7 @@
         jpeg = c.toDataURL('image/jpeg', q).split(',')[1];
         if (jpeg.length < 900000) break;
       }
-      if (paused) { toast('Paused by player'); return; }
+      if (paused) { toast(pausedText); return; }
       if (jpeg.length < 900000 && conn && conn.send({ t: 'picture', jpeg: jpeg, keep: pinned })) toast('Picture sent');
       else toast('Could not send that picture');
     };
@@ -1188,7 +1192,7 @@
       fatalError = false;
       errorBanner.hidden = true;
       sendMe();
-      setStatus(paused ? 'Paused by player' : 'Connected', paused ? 'warn' : 'ok');
+      setStatus(paused ? pausedText : 'Connected', paused ? 'warn' : 'ok');
       updateStageMessage();
       framePending = false;
       scheduleNextFrame();
@@ -1197,6 +1201,9 @@
       connected = true;
       var wasPaused = paused;
       paused = Boolean(msg.paused);
+      pausedText = msg.blocked ? 'Safe mode: ' + msg.blocked + ' is running on their PC' : 'Paused by player';
+      secondScreen = Boolean(msg.secondScreen);
+      if (secondScreen) document.getElementById('journal-note').textContent = 'Keeps a picture of the game, without drawings, on the PC that runs Navi.';
       if (msg.screen && msg.screen.w > 0 && msg.screen.h > 0) {
         screen = { w: msg.screen.w, h: msg.screen.h };
         if (isOver && !customStream) syncStreamInputs();
@@ -1209,7 +1216,7 @@
         noFrameReason = 'paused';
         revokeFrame();
         stopFrameTimer();
-        setStatus('Paused by player', 'warn');
+        setStatus(pausedText, 'warn');
       } else {
         if (wasPaused) {
           noFrameReason = null;
@@ -1264,7 +1271,7 @@
       try { if (kind === 'where' && navigator.vibrate) navigator.vibrate(120); } catch (_) {}
     },
     onSaved: function (ok) {
-      toast(ok ? 'Saved to the journal on their PC' : 'Could not save this moment');
+      toast(ok ? 'Saved to the journal' : 'Could not save this moment');
     },
     onFrame: function (blob) {
       framePending = false;
