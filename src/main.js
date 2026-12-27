@@ -1,6 +1,6 @@
 'use strict';
 
-const { execFile, spawn } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -63,6 +63,26 @@ function setWelcomed(role, done) {
 const isSecond = guideFlagIdx === -1 && readJson('settings.json').second === true;
 
 if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher'); // spoken hints
+
+// Whatever started Navi may have stopped listening; that is no reason to stop too.
+for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
+
+// Some launchers, such as Gear Lever, can start programs without telling them where the desktop is. Navi would then
+// quit without a word, so it asks systemd. Returns true if that helped.
+function findDesktop() {
+  if (process.platform !== 'linux' || process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return false;
+  try {
+    const known = execFileSync('systemctl', ['--user', 'show-environment'], { encoding: 'utf8', timeout: 3000 });
+    for (const line of known.split('\n')) {
+      const m = /^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_SESSION_TYPE|XDG_CURRENT_DESKTOP)=([\w./:-]+)$/.exec(line);
+      if (m) process.env[m[1]] = m[2];
+    }
+  } catch {
+    // No systemd: nothing more to try.
+  }
+  return Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+}
+const foundDesktop = findDesktop();
 
 // The overlay, and the drawing window over Moonlight, can only stay on top under X11 or XWayland. Electron chooses
 // before this file runs, so appendSwitch comes too late: windows would never be drawn. Hence a second start.
@@ -1197,8 +1217,8 @@ function runHostMode(firstTime) {
   });
 }
 
-if (wrongDisplay) {
-  startAgain([...process.argv.slice(1), '--ozone-platform=x11']);
+if (wrongDisplay || foundDesktop) {
+  startAgain([...process.argv.slice(1), ...(wrongDisplay ? ['--ozone-platform=x11'] : [])]);
   app.exit(0);
 } else if (isSecond || (guideFlagIdx === -1 && readJson('role.json').role === 'player' && wasWelcomed('player'))) {
   runHostMode();
