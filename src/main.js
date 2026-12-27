@@ -276,7 +276,7 @@ function runHome() {
   let update = null; // { version, install }
 
   function state() {
-    if (role !== 'helper') return { view: 'choose' };
+    if (role !== 'helper') return { view: 'choose', version: app.getVersion() };
     const parsed = parsePairingLink(saved.link);
     return {
       view: 'app',

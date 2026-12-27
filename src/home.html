@@ -47,12 +47,13 @@
       </button>
     </div>
     <p id="choose-later" class="hint-text">You can change this at any time.</p>
+    <p class="hint-text">Version <span class="version"></span></p>
     <button type="button" id="choose-back" class="btn" hidden>Go back</button>
   </main>
 
   <!-- The first time: one thing at a time -->
   <main id="tour" hidden>
-    <header><div class="brand"><img src="../public/fairy.svg" width="34" height="34" alt="">Navi</div><button type="button" id="tour-skip" class="btn ghost">Skip</button></header>
+    <header><div class="brand"><img src="../public/fairy.svg" width="34" height="34" alt="">Navi <small class="version"></small></div><button type="button" id="tour-skip" class="btn ghost">Skip</button></header>
     <div id="tour-steps">
       <article data-tour="player">
         <h1 tabindex="-1">Let your helper in</h1>
@@ -113,7 +114,7 @@
 
   <div id="app-shell" hidden>
     <aside>
-      <div class="brand"><img src="../public/fairy.svg" width="34" height="34" alt="">Navi</div>
+      <div class="brand"><img src="../public/fairy.svg" width="34" height="34" alt="">Navi <small class="version"></small></div>
       <nav aria-label="Pages">
         <button type="button" data-page="watch" data-for="helper"><svg><use href="#i-screen"/></svg>Watch</button>
         <button type="button" data-page="connection" data-for="helper"><svg><use href="#i-link"/></svg>Connection</button>

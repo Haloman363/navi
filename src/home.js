@@ -23,6 +23,7 @@ function showError(text) {
 function render(next) {
   if (!next) return;
   state = next;
+  setText('.version', state.version);
   if (state.view === 'choose') switching = false;
   const choosing = state.view === 'choose' || switching;
   $('#choose').hidden = !choosing;
