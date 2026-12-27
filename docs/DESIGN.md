@@ -86,6 +86,12 @@ how helpers find the PC: they try port 47800 on the 254 addresses next to their 
 `X-Navi-Code` header it also returns `token`. A code works once, for 10 minutes, and stops after five wrong tries.
 The header makes browsers refuse such requests from other websites.
 
+A helper that also sends `X-Navi-Device` (its own random id, 16 hex) and `X-Navi-Name` becomes *trusted*: it gets a token
+of its own, kept in `trusted.json`. The player can remove one, which closes its connections. Such a token only opens the
+guide role. `GET /trust` with `X-Navi-Device` and a random `X-Navi-Nonce` returns
+`{app, proof}`, where proof is HMAC-SHA256 of `navi-trust:<nonce>` with that helper's token, or 404. Helpers use it to find
+the PC again after its address changed; the token itself is never sent for this.
+
 No other secret or screen data is available over plain HTTP routes. The pairing link is `http://<ip>:<port>/#<token>`;
 the fragment is never sent in an HTTP request.
 

@@ -14,6 +14,8 @@ const AUTH_TIMEOUT_MS = 5000;
 
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const HEX32_RE = /^[0-9a-f]{32}$/i;
+const DEVICE_RE = /^[0-9a-f]{16}$/;
+const MAX_TRUSTED = 50;
 const JPEG_RE = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 
 const FAIRY_COLORS = ['blue', 'gold', 'rose', 'green', 'violet'];
@@ -153,6 +155,8 @@ function tokensEqual(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
+const trustProof = (token, nonce) => crypto.createHmac('sha256', token).update(`navi-trust:${nonce}`).digest('hex');
+
 function loadOrCreateToken(dataDir, providedToken) {
   if (typeof providedToken === 'string' && providedToken.length > 0) {
     return providedToken;
@@ -231,12 +235,32 @@ function loadJson(dataDir, name) {
   }
 }
 
+// Helpers who paired with a code, each with a token of their own, so one can be removed without the others.
+function loadTrusted(dataDir) {
+  const list = loadJson(dataDir, 'trusted.json');
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((h) => isPlainObject(h) && DEVICE_RE.test(h.id) && HEX32_RE.test(h.token) && typeof h.name === 'string' && Number.isFinite(h.added))
+    .map(({ id, token, name, added }) => ({ id, token, name: name.slice(0, 64), added }));
+}
+
+// What a helper calls itself: a header can only carry plain characters, hence the encoding.
+function deviceName(header) {
+  let name = '';
+  try {
+    name = decodeURIComponent(header || '');
+  } catch {
+    // Not worth refusing a helper for.
+  }
+  return name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64) || 'A helper';
+}
+
 function saveJson(dataDir, name, value) {
   if (!dataDir) return;
   try {
     fs.mkdirSync(dataDir, { recursive: true });
     const tmpPath = path.join(dataDir, `${name}.${process.pid}.${Date.now()}.tmp`);
-    fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2), 'utf8');
+    fs.writeFileSync(tmpPath, JSON.stringify(value, null, 2), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmpPath, path.join(dataDir, name));
   } catch (err) {
     // A full or read-only disk must not take the app down mid-game.
@@ -302,6 +326,7 @@ function createServer({
   const authToken = loadOrCreateToken(dataDir, token);
   const notes = loadNotes(dataDir);
 
+  let trusted = loadTrusted(dataDir); // { id, token, name, added }
   let paused = false;
   let blocked = null; // name of the anti-cheat that made Navi step aside
   let card = null;
@@ -532,13 +557,42 @@ function createServer({
     if (code === undefined) {
       send(200, { app: 'navi', name });
     } else if (tokensEqual(code, pairing.code)) {
-      send(200, { app: 'navi', name, token: authToken });
+      const id = req.headers['x-navi-device'];
+      if (DEVICE_RE.test(id)) {
+        const helper = { id, token: crypto.randomBytes(16).toString('hex'), name: deviceName(req.headers['x-navi-name']), added: Date.now() };
+        dropSockets(id); // its old token ends here
+        trusted = [...trusted.filter((h) => h.id !== id), helper].slice(-MAX_TRUSTED);
+        saveJson(dataDir, 'trusted.json', trusted);
+        send(200, { app: 'navi', name, token: helper.token, trusted: true });
+      } else {
+        send(200, { app: 'navi', name, token: authToken }); // Navi 0.5.0
+      }
       endPairing('paired');
     } else {
       send(403, { app: 'navi' });
       pairing.tries -= 1;
       if (pairing.tries <= 0) endPairing('locked');
     }
+  }
+
+  function dropSockets(id) {
+    for (const c of clients) {
+      if (c.trustedId === id) c.ws.close(4001, 'unauthorized');
+    }
+  }
+
+  // Lets a trusted helper find this PC again at a new address. It learns that this is the right PC, because only that
+  // one can make the proof; nobody else learns more than "Navi runs here". The token itself is never sent.
+  function answerTrust(req, res, headers) {
+    const nonce = req.headers['x-navi-nonce'];
+    const helper = trusted.find((h) => h.id === req.headers['x-navi-device']);
+    const known = helper && HEX32_RE.test(nonce);
+    sendResponse(
+      res,
+      known ? 200 : 404,
+      { ...headers, 'Content-Type': MIME_TYPES['.json'], 'Cache-Control': 'no-store' },
+      JSON.stringify(known ? { app: 'navi', proof: trustProof(helper.token, nonce) } : { app: 'navi' })
+    );
   }
 
   const httpServer = http.createServer((req, res) => {
@@ -554,6 +608,11 @@ function createServer({
 
     if (req.method === 'GET' && req.url === '/pair') {
       answerPairing(req, res, baseHeaders);
+      return;
+    }
+
+    if (req.method === 'GET' && req.url === '/trust') {
+      answerTrust(req, res, baseHeaders);
       return;
     }
 
@@ -628,6 +687,7 @@ function createServer({
       name: '',
       color: null,
       authed: false,
+      trustedId: null,
       frameInFlight: false,
       timer: setTimeout(() => {
         if (!client.authed) ws.close(4001, 'auth timeout');
@@ -663,10 +723,11 @@ function createServer({
       }
 
       if (!client.authed) {
+        const helper = msg.role === 'guide' ? trusted.find((h) => tokensEqual(msg.token, h.token)) : undefined;
         if (
           msg.t !== 'hello' ||
           (msg.role !== 'guide' && msg.role !== 'overlay') ||
-          !tokensEqual(msg.token, authToken)
+          (!helper && !tokensEqual(msg.token, authToken))
         ) {
           ws.close(4001, 'unauthorized');
           return;
@@ -674,6 +735,7 @@ function createServer({
         clearTimeout(client.timer);
         client.authed = true;
         client.role = msg.role;
+        client.trustedId = helper ? helper.id : null;
         clients.add(client);
         if (client.role === 'guide') {
           broadcastState();
@@ -834,7 +896,27 @@ function createServer({
   });
 
   Object.defineProperty(emitter, 'guides', { get: guideList });
+  Object.defineProperty(emitter, 'trusted', {
+    get: () => trusted.map(({ id, name, added }) => ({ id, name, added, here: [...clients].some((c) => c.trustedId === id) })),
+  });
+  emitter.removeTrusted = function removeTrusted(id) {
+    if (!trusted.some((h) => h.id === id)) return;
+    trusted = trusted.filter((h) => h.id !== id);
+    saveJson(dataDir, 'trusted.json', trusted);
+    dropSockets(id);
+    broadcastState();
+  };
 
+  // Shows the player what a helper's mark and hint look like. False while nothing may be drawn.
+  emitter.demo = function demo() {
+    if (closed() || !overlayCount()) return false;
+    for (const c of clients) {
+      if (c.role !== 'overlay') continue;
+      sendJson(c, { t: 'stroke', id: `demo-${Date.now()}`, kind: 'ping', color: '#ffd83d', points: [[0.5, 0.2]], pin: false, by: 0 });
+      sendJson(c, { t: 'say', text: 'Your helper says *hello*', by: 0 });
+    }
+    return true;
+  };
   emitter.setSettings = (next) => setSettings(next);
   emitter.reply = reply;
   emitter.keepMoment = () => keepMoment('');
@@ -932,4 +1014,4 @@ function createServer({
   });
 }
 
-module.exports = { createServer, CHOICES };
+module.exports = { createServer, trustProof, CHOICES };

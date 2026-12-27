@@ -16,6 +16,8 @@
 - [x] 14. **Safe mode:** Navi steps aside while anti-cheat software runs
 - [x] 17. **Player and helper sides:** Navi asks who you are, and PCs pair with a 6-digit code
 - [x] 18. **Start the stream from Navi:** a launcher for Moonlight, with the drawing tools on top
+- [x] 19. **Trusted PCs:** a code only the first time, with a list the player controls
+- [x] 20. **Introduction** for first-time players and helpers
 - [ ] 15. **Signed Windows app** (needs an application to SignPath)
 - [ ] 16. **List of games people have tested**
 

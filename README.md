@@ -51,8 +51,8 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 
 **On the player's PC**, the one running Sunshine:
 
-1. [Download](https://github.com/Haloman363/navi/releases) and start Navi. Choose **I'm playing**. A 6-digit code and a QR
-   code appear.
+1. [Download](https://github.com/Haloman363/navi/releases) and start Navi. Choose **I'm playing**. A short introduction
+   shows a 6-digit code, or a QR code for a phone.
 2. If the firewall asks, allow Navi on **private** networks.
 3. Set the game to **borderless** or **windowed**. Nothing can draw over exclusive fullscreen.
 
@@ -60,7 +60,8 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 
 - **Phone or tablet:** scan the QR code.
 - **PC:** start Navi there too, and choose **I'm helping**. Pick the player's PC, type the code, and press
-  **Watch and draw**. Navi starts Moonlight and puts the drawing tools over it. Next time, it remembers the PC.
+  **Watch and draw**. Navi starts Moonlight and puts the drawing tools over it. You need the code only the first time: the player's PC then trusts
+  yours, even when its address changes.
 
 Moonlight must be installed, and paired with that PC once in Moonlight itself. If you start a stream on your own, use a
 borderless window, not fullscreen.
@@ -105,7 +106,8 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
 
 - **Network:** keep Navi on a trusted home network or a VPN. Traffic is not encrypted, and anyone with the pairing
   link can see and draw on the player's screen. Do not forward its port to the internet.
-- **Pairing codes** work once, for 10 minutes, and stop after five wrong tries.
+- **Pairing codes** work once, for 10 minutes, and stop after five wrong tries. The player sees every trusted PC in
+  Navi and can remove it.
 - **Anti-cheat:** Navi never injects into games, reads their memory or presses buttons. No overlay is safe in every
   game, though, so read [Online games](#online-games) first.
 - **Updates:** Navi asks GitHub for a newer version when it starts, and installs it when it closes. The player can turn

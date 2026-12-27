@@ -1,6 +1,7 @@
 'use strict';
 
 const { execFile, spawn } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -22,7 +23,7 @@ const { createServer, CHOICES } = require('./server');
 const { addToJournal } = require('./journal');
 const { checkAntiCheat } = require('./anticheat');
 const { createCapture } = require('./capture');
-const { findPlayers, lanAddresses, pair } = require('./find');
+const { findPlayers, findTrusted, lanAddresses, pair } = require('./find');
 const { cleanEnv, findMoonlight, listApps, startStream } = require('./moonlight');
 
 const guideFlagIdx = process.argv.indexOf('--guide');
@@ -45,6 +46,16 @@ function writeJson(name, value) {
   } catch (err) {
     console.warn(`Could not save ${name}:`, err.message);
   }
+}
+
+// Who sits at this PC, and which introductions they have seen: { role, welcomed: { player, helper } }
+function setRole(role) {
+  writeJson('role.json', { ...readJson('role.json'), role });
+}
+const wasWelcomed = (role) => Object(readJson('role.json').welcomed)[role] === true;
+function setWelcomed(role, done) {
+  const all = readJson('role.json');
+  writeJson('role.json', { ...all, welcomed: { ...Object(all.welcomed), [role]: done } });
 }
 
 // Second-screen mode: Navi runs on the helper's PC, and the player looks at a phone or tablet.
@@ -244,7 +255,11 @@ function runHome() {
   }
 
   let role = guideFlagIdx === -1 ? readJson('role.json').role : 'helper';
-  let saved = readJson('guide.json'); // { link, name, app, size, rate, moonlight }
+  // { link, name, trusted, known, device, app, size, rate, moonlight }. known: every PC paired with, { link, name, trusted }
+  let saved = readJson('guide.json');
+  if (!/^[0-9a-f]{16}$/.test(saved.device)) saved.device = crypto.randomBytes(8).toString('hex');
+  saved.known = (Array.isArray(saved.known) ? saved.known : [saved]).filter((k) => k && parsePairingLink(k.link)).map(({ link, name, trusted }) => ({ link, name: String(name || 'Their PC'), trusted: trusted === true }));
+  let finding = false; // looking for a trusted PC
   let error = '';
   let homeWin = null;
   let guideWin = null;
@@ -257,6 +272,7 @@ function runHome() {
 
   const isPaired = () => Boolean(parsePairingLink(saved.link));
   let page = isPaired() ? 'watch' : 'connection';
+  let touring = !isPaired() && !wasWelcomed('helper');
   let update = null; // { version, install }
 
   function state() {
@@ -266,8 +282,11 @@ function runHome() {
       view: 'app',
       role,
       page,
+      tour: touring,
       error,
       watching,
+      finding,
+      known: saved.known.map((k) => ({ name: k.name, address: new URL(k.link).hostname, current: k.link === saved.link })),
       paired: Boolean(parsed),
       name: String(saved.name || 'the player'),
       address: parsed ? new URL(parsed.link).hostname : '',
@@ -336,10 +355,38 @@ function runHome() {
     });
   }
 
-  function pairWith(link, name) {
-    save({ link, name, app: undefined });
+  function pairWith(link, name, trusted = false) {
+    const known = saved.known.filter((k) => k.name !== name && k.link !== link);
+    save({ link, name, trusted, app: undefined, known: [...known, { link, name, trusted }] });
     page = 'watch';
     showHome();
+  }
+
+  // Makes sure a PC that trusts us is where we think it is. Resolves to { error } if not.
+  async function reach() {
+    if (!saved.trusted) return {};
+    if (finding) return { error: 'Still looking for their PC.' };
+    const { link, name } = saved;
+    finding = true;
+    sendState();
+    const found = await findTrusted(link, saved.device);
+    finding = false;
+    if (saved.link !== link) return { error: '' }; // another PC was chosen meanwhile
+    if (found.link && found.link !== link) save({ link: found.link, known: saved.known.map((k) => (k.link === link ? { ...k, link: found.link } : k)) });
+    sendState();
+    if (found.link) return {};
+    return {
+      error: found.removed
+        ? `${name} does not trust this PC any more. Pair with it again.`
+        : `Could not find ${name}. Is it on, with Navi open?`,
+    };
+  }
+
+  async function reachThen(open) {
+    const { error: problem } = await reach();
+    if (problem !== undefined) return { error: problem };
+    open();
+    return {};
   }
 
   // size: the stream's, when Navi started it
@@ -492,7 +539,7 @@ function runHome() {
       if (!command) return { missing: true };
       return parsed ? listApps(command, new URL(parsed.link).hostname) : {};
     },
-    watch({ app: name, size, rate }) {
+    async watch({ app: name, size, rate }) {
       if (typeof name !== 'string' || !name || name.startsWith('-') || name.length > 200) return { error: 'Choose what to watch.' };
       if (name !== 'Desktop' && name !== saved.app) {
         const choice = dialog.showMessageBoxSync(homeWin, {
@@ -505,7 +552,8 @@ function runHome() {
         if (choice !== 0) return {};
       }
       save({ app: name, size: String(size || ''), rate: String(rate || '') });
-      return watch();
+      const { error: problem } = await reach();
+      return problem === undefined ? watch() : { error: problem };
     },
     stop() {
       stopped = true;
@@ -531,6 +579,14 @@ function runHome() {
       return { changed: Boolean(filePaths[0]) };
     },
     state,
+    tour(on) {
+      touring = on === true;
+      if (!touring) {
+        setWelcomed('helper', true);
+        page = isPaired() ? 'watch' : 'connection';
+      }
+      sendState();
+    },
     go(to) {
       if (!['watch', 'connection', 'settings'].includes(to)) return;
       page = to;
@@ -546,8 +602,8 @@ function runHome() {
     find: () => findPlayers(),
     async pair({ address, code }) {
       if (stream) return { error: STOP_FIRST };
-      const result = await pair(address, code);
-      if (result.link) pairWith(result.link, result.name);
+      const result = await pair(address, code, saved.device);
+      if (result.link) pairWith(result.link, result.name, result.trusted);
       return { error: result.error };
     },
     paste() {
@@ -557,14 +613,31 @@ function runHome() {
       pairWith(parsed.link, new URL(parsed.link).hostname);
       return {};
     },
-    draw: () => openGuide(true),
-    window: () => openGuide(false),
+    draw: () => reachThen(() => openGuide(true)),
+    window: () => reachThen(() => openGuide(false)),
+    use(name) {
+      if (stream) return { error: STOP_FIRST };
+      const next = saved.known.find((k) => k.name === name);
+      if (next) pairWith(next.link, next.name, next.trusted);
+      return {};
+    },
+    drop(name) {
+      const gone = saved.known.find((k) => k.name === name);
+      if (!gone) return {};
+      if (gone.link === saved.link) {
+        const result = actions.forget();
+        if (result.error) return result;
+      }
+      save({ known: saved.known.filter((k) => k !== gone) });
+      sendState();
+      return {};
+    },
     forget() {
       if (stream) return { error: STOP_FIRST };
       const old = guideWin;
       guideWin = null;
       if (old) old.destroy();
-      saved = { moonlight: saved.moonlight, size: saved.size, rate: saved.rate };
+      save({ link: undefined, name: undefined, trusted: undefined, app: undefined });
       page = 'connection';
       showHome();
       return {};
@@ -579,13 +652,14 @@ function runHome() {
       });
       if (choice !== 0) return;
       writeJson('settings.json', { ...readJson('settings.json'), second: true });
-      writeJson('role.json', { role, open: true });
       restart();
     },
     role(next) {
       if (next !== 'player' && next !== 'helper') return;
+      if (next === role) return;
+      if (stream && next === 'player') return { error: STOP_FIRST };
       role = next;
-      writeJson('role.json', { role });
+      setRole(role);
       if (role === 'helper') {
         showHome();
       } else if (guideFlagIdx !== -1) {
@@ -659,6 +733,7 @@ function runHostMode(firstTime) {
   let overlay = null;
   let homeWin = null;
   let page = 'helpers';
+  let touring = !isSecond && !wasWelcomed('player');
   let pairing = { code: '', status: '' }; // status: how the last code ended, if it did
   let tray = null;
   let shuttingDown = false;
@@ -670,12 +745,11 @@ function runHostMode(firstTime) {
   function switchMode() {
     if (!server) return;
     server.setSettings({ second: !isSecond });
-    writeJson('role.json', { ...readJson('role.json'), open: true }); // show the window after the restart
     restart();
   }
 
   function becomeHelper() {
-    writeJson('role.json', { role: 'helper' });
+    setRole('helper');
     if (isSecond) server.setSettings({ second: false });
     restart();
   }
@@ -816,12 +890,14 @@ function runHostMode(firstTime) {
       role: 'player',
       second: isSecond,
       page,
+      tour: touring,
       pairing,
       hosts: hosts.length ? hosts : ['127.0.0.1'],
       offline: !hosts.length,
       paused: server.paused,
       blocked: safeName,
       guides: server.guides,
+      trusted: server.trusted,
       settings: server.settings,
       version: app.getVersion(),
       update: update && update.version,
@@ -890,7 +966,28 @@ function runHostMode(firstTime) {
       if (server && name !== 'second' && Object.hasOwn(CHOICES, name)) server.setSettings({ [name]: value });
       sendState();
     },
+    tour(on) {
+      if (!server || isSecond) return;
+      touring = on === true;
+      if (!touring) setWelcomed('player', true);
+      goTo('helpers');
+      sendState();
+    },
+    demo: () => ({ ok: Boolean(server && server.demo()) }),
     journal: () => openJournal(),
+    distrust(id) {
+      const helper = server && server.trusted.find((h) => h.id === id);
+      if (!helper) return;
+      const choice = dialog.showMessageBoxSync(homeWin, {
+        title: 'Navi',
+        message: `Stop trusting ${helper.name}?`,
+        detail: 'It is disconnected now, and needs a new code to come back.',
+        buttons: ['Stop trusting', 'Cancel'],
+        cancelId: 1,
+      });
+      if (choice === 0 && server) server.removeTrusted(id);
+      sendState();
+    },
     draw: () => isSecond && drawOverMoonlight(),
     choose: () => capture && capture.choose(),
     update: () => update && update.install(),
@@ -1016,8 +1113,6 @@ function runHostMode(firstTime) {
   app.whenReady().then(async () => {
     const userData = app.getPath('userData');
     const isFirstLaunch = !fs.existsSync(path.join(userData, 'token'));
-    const { open: wantsWindow, ...kept } = readJson('role.json');
-    if (wantsWindow) writeJson('role.json', kept);
 
     try {
       server = await createServer({
@@ -1077,7 +1172,8 @@ function runHostMode(firstTime) {
       tray = null;
     }
 
-    if (isFirstLaunch || firstTime || wantsWindow) showHome();
+    // Whoever opens Navi wants to see it. In Steam's game mode it would cover the game.
+    if (isFirstLaunch || firstTime || !isGamescope()) showHome();
   });
 }
 

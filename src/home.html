@@ -20,8 +20,8 @@
 
   <main id="choose" hidden>
     <img src="../public/fairy.svg" width="60" height="60" alt="">
-    <h1>Who are you?</h1>
-    <p class="lead">Navi lets someone help you play by drawing on your screen.</p>
+    <h1>Welcome to Navi</h1>
+    <p class="lead">Play your game, and someone you know points the way on your screen.<br>Who is using this PC?</p>
     <div class="roles">
       <button type="button" class="role" data-role="player">
         <svg viewBox="0 0 240 130" aria-hidden="true">
@@ -32,7 +32,7 @@
           <circle class="line" cx="105" cy="79" r="8"/><circle class="line" cx="135" cy="79" r="8"/>
           <path class="mark" d="M176 34l9-10M185 42l13-5M165 28l3-13"/>
         </svg>
-        <b>I'm playing</b><span>Someone helps me. Their marks and hints appear on this screen.</span>
+        <b>I'm playing</b><span>I would like some help. Their drawings appear on my screen.</span>
       </button>
       <button type="button" class="role" data-role="helper">
         <svg viewBox="0 0 240 130" aria-hidden="true">
@@ -43,10 +43,72 @@
           <path class="mark" d="M155 34c12 5 14 20 5 29-9 8-25 7-31-3-7-12 1-26 15-28 9-1 17 2 21 8"/>
           <path class="pointer" d="M163 47l26 11-11 4-5 11z"/>
         </svg>
-        <b>I'm helping</b><span>I watch someone play, and draw on their screen from here.</span>
+        <b>I'm helping</b><span>I watch someone else play, and draw on their screen.</span>
       </button>
     </div>
-    <p class="hint-text">You can change this later.</p>
+    <p id="choose-later" class="hint-text">You can change this at any time.</p>
+    <button type="button" id="choose-back" class="btn" hidden>Go back</button>
+  </main>
+
+  <!-- The first time: one thing at a time -->
+  <main id="tour" hidden>
+    <header><div class="brand"><img src="../public/fairy.svg" width="34" height="34" alt="">Navi</div><button type="button" id="tour-skip" class="btn ghost">Skip</button></header>
+    <div id="tour-steps">
+      <article data-tour="player">
+        <h1 tabindex="-1">Let your helper in</h1>
+        <p id="tour-words"></p>
+        <div class="tour-box">
+          <div id="tour-code" aria-live="polite"></div>
+          <div id="tour-done" hidden><i class="tick"></i><b>They're in!</b></div>
+          <div id="tour-old" hidden><p>These numbers no longer work.</p><button type="button" class="btn" data-action="code">Get new ones</button></div>
+          <img id="tour-qr" width="168" height="168" alt="QR code for your helper's phone" hidden>
+        </div>
+        <button type="button" id="tour-phone" class="btn" aria-pressed="false">My helper is using a phone</button>
+      </article>
+      <article data-tour="player">
+        <svg viewBox="0 0 240 130" aria-hidden="true"><circle class="glow" cx="120" cy="62" r="56"/><rect class="body" x="52" y="16" width="136" height="84" rx="9"/><path class="line" d="M104 116h32M120 101v14"/><path class="hill" d="M58 84l24-24 17 15 27-32 56 51H64a6 6 0 0 1-6-6z"/><path class="mark" d="M146 30v9M146 63v9M125 51h9M158 51h9"/><circle class="lit" cx="146" cy="51" r="5"/></svg>
+        <h1 tabindex="-1">A fairy shows you the way</h1>
+        <p>When your helper points at something, a fairy flies there. Their words appear at the bottom of your screen.</p>
+        <button type="button" id="tour-demo" class="btn big">Show me</button>
+        <p id="tour-demo-note" class="hint-text" role="status">In your game's display settings, choose <b>Borderless</b> or <b>Windowed</b>, or the fairy stays hidden behind it.</p>
+      </article>
+      <article data-tour="player">
+        <h1 tabindex="-1">Answer without leaving the game</h1>
+        <p>You don't have to, but it helps them know.</p>
+        <table>
+          <thead><tr><td></td><th scope="col">Controller</th><th scope="col">Keyboard</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Got it</th><td>Hold <kbd>View</kbd> and press <kbd>Up</kbd></td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>G</kbd></td></tr>
+            <tr><th scope="row">Show me again</th><td>Hold <kbd>View</kbd> and press <kbd>Right</kbd></td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>A</kbd></td></tr>
+            <tr><th scope="row">Help!</th><td>Hold <kbd>View</kbd> and press <kbd>Left</kbd></td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd></td></tr>
+          </tbody>
+        </table>
+        <p class="hint-text">Up, Right and Left are on the D-pad, the plus-shaped button. View is the small button left of the middle.</p>
+      </article>
+      <article data-tour="player">
+        <img src="../public/fairy.svg" width="110" height="110" alt="">
+        <h1 tabindex="-1">You're ready to play</h1>
+        <p>Start your game whenever you like. Navi keeps running by the clock, and your helper can come and go by themselves.</p>
+        <p class="hint-text">They can see your screen while Navi is open. To take a break, press Ctrl+Alt+N, or open Navi again and turn off Share screen.</p>
+      </article>
+
+      <article data-tour="helper">
+        <svg viewBox="0 0 240 130" aria-hidden="true"><circle class="glow" cx="120" cy="62" r="56"/><rect class="body" x="52" y="16" width="136" height="84" rx="9"/><path class="line" d="M104 116h32M120 101v14"/><path class="mark" d="M78 48v20M88 48h12v10H88v10h12M112 48v20M130 48v20M142 48h12v20h-12zM166 48v20"/></svg>
+        <h1 tabindex="-1">Start on their PC</h1>
+        <p>Open Navi there and choose <b>I'm playing</b>. It shows six numbers. You need them only the first time.</p>
+        <p class="hint-text">Navi goes on both PCs. To see their game smoothly, you also need Moonlight here and Sunshine there.</p>
+      </article>
+      <article data-tour="helper">
+        <svg viewBox="0 0 240 130" aria-hidden="true"><circle class="glow" cx="120" cy="62" r="56"/><rect class="body" x="52" y="16" width="136" height="84" rx="9"/><path class="line" d="M104 116h32M120 101v14"/><path class="hill" d="M58 84l24-24 17 15 27-32 56 51H64a6 6 0 0 1-6-6z"/><path class="mark" d="M155 34c12 5 14 20 5 29-9 8-25 7-31-3-7-12 1-26 15-28 9-1 17 2 21 8"/><path class="pointer" d="M163 47l26 11-11 4-5 11z"/></svg>
+        <h1 tabindex="-1">Then point the way</h1>
+        <ul class="ways">
+          <li><b>Click</b> to send the fairy to a spot.</li>
+          <li><b>Drag</b> to draw on their screen. It fades by itself.</li>
+          <li><b>Type</b> a hint, such as [X] open the door. The X button lights up for them.</li>
+        </ul>
+      </article>
+    </div>
+    <footer><button type="button" id="tour-back" class="btn">Back</button><div id="tour-dots" role="img"></div><button type="button" id="tour-next" class="btn primary big">Next</button></footer>
   </main>
 
   <div id="app-shell" hidden>
@@ -60,6 +122,7 @@
         <button type="button" data-page="fairy" data-for="player second"><svg><use href="#i-fairy"/></svg>Fairy</button>
         <button type="button" data-page="settings"><svg><use href="#i-settings"/></svg>Settings</button>
       </nav>
+      <div class="who"><span id="who"></span><button type="button" id="who-switch" class="btn ghost">Switch</button></div>
       <div class="status">
         <p role="status"><i id="dot"></i><b id="status"></b></p>
         <p id="status-more"></p>
@@ -132,6 +195,10 @@
 
       <section id="page-connection" hidden>
         <header><h1>Connection</h1><p id="connection-lead"></p></header>
+        <div id="paired" class="card rows">
+          <div id="known"></div>
+          <div class="row" id="pair-another"><div><b>Pair with another PC</b><small>You need a code only the first time. Navi remembers the others.</small></div><button type="button" class="btn" data-action="forget">Pair another</button></div>
+        </div>
         <form id="pair" class="card">
           <fieldset>
             <legend>1. Choose their PC</legend>
@@ -154,10 +221,6 @@
           </div>
         </form>
         <div id="paste" class="card rows"><div class="row"><div><b>Got a link instead?</b><small>Copy the link they sent you, then use it here.</small></div><button type="button" class="btn" data-action="paste">Use copied link</button></div></div>
-        <div id="paired" class="card rows">
-          <div class="row"><div class="pc"><span class="tile"><svg><use href="#i-screen"/></svg></span><div><b class="pc-name"></b><small class="pc-address"></small></div></div><button type="button" class="btn" data-page="watch">Go to Watch</button></div>
-          <div class="row"><div><b>Pair with another PC</b><small>Navi forgets this one. You need a new code to come back to it.</small></div><button type="button" class="btn" data-action="forget">Pair another</button></div>
-        </div>
       </section>
 
       <!-- Player -->
@@ -192,6 +255,11 @@
           <ul id="guides"></ul>
           <p id="nobody" class="hint-text">Nobody yet. Helpers show up here while they are watching.</p>
         </div>
+        <div class="card" id="trusted" data-for="player">
+          <h2>Trusted PCs</h2>
+          <p class="hint-text">These can connect without a code whenever Navi is running.</p>
+          <div id="trusted-list"></div>
+        </div>
       </section>
 
       <section id="page-fairy" hidden>
@@ -224,6 +292,7 @@
           <div class="row" data-for="second"><div><b>I'm helping, from this PC</b><small>To draw on their own screen instead, connect to Navi on their PC.</small></div><button type="button" class="btn" data-role="helper">Connect to their PC</button></div>
           <div class="row" data-for="helper"><div><b>Moonlight</b><small id="moonlight-path">Looking for it…</small></div><div class="buttons"><button type="button" class="btn" id="moonlight-change" data-action="locate">Change</button><button type="button" class="btn" id="moonlight-open" data-action="moonlight">Open</button></div></div>
           <div class="row" data-for="player second"><div><b>Adventure journal</b><small>The moments you saved, with pictures.</small></div><button type="button" class="btn" data-action="journal">Open</button></div>
+          <div class="row" data-for="player helper"><div><b>Introduction</b><small>The few pages you saw the first time.</small></div><button type="button" class="btn" id="tour-again">Show it again</button></div>
           <label class="row"><span><b>Update automatically</b><small>New versions install when you close Navi.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="updates"><i></i></span></label>
         </div>
 
