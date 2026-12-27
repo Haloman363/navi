@@ -48,8 +48,8 @@
         <button id="btn-notes" type="button" class="chip-btn" aria-pressed="false" aria-controls="notes-panel" aria-label="Notes" title="Control notes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-note"/></svg><span>Notes</span></button>
         <button id="btn-quests" type="button" class="chip-btn" aria-pressed="false" aria-controls="quests-panel" aria-label="Quests" title="Quests"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-quest"/></svg><span>Quests</span></button>
         <button id="btn-more" type="button" class="chip-btn" aria-pressed="false" aria-controls="more-panel" aria-label="More" title="Cheers, pictures and settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
-        <button id="btn-stream" type="button" class="chip-btn" aria-pressed="false" aria-controls="stream-panel" aria-label="Stream" title="Stream" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stream"/></svg><span>Stream</span></button>
-        <button id="btn-exit" type="button" class="chip-btn exit" aria-label="Exit" title="Exit" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-exit"/></svg><span>Exit</span></button>
+        <button id="btn-stream" type="button" class="chip-btn" aria-pressed="false" aria-controls="stream-panel" aria-label="Picture" title="Picture: hide the tools, restart or stop" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stream"/></svg><span>Picture</span></button>
+        <button id="btn-exit" type="button" class="chip-btn exit" aria-label="Leave" title="Leave" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-exit"/></svg><span>Leave</span></button>
       </nav>
     </header>
 
@@ -64,8 +64,8 @@
       <footer class="dock" aria-label="Drawing tools and hints">
         <div class="toolbar">
           <div class="tool-group" role="group" aria-label="Drawing tools">
-            <button data-tool="ping" type="button" class="tool-btn" aria-pressed="false" aria-label="Ping" title="Ping: point at a spot"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ping"/></svg><span>Ping</span></button>
-            <button data-tool="pen" type="button" class="tool-btn" aria-pressed="true" aria-label="Pen" title="Pen: drag to draw, click to ping"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg><span>Pen</span></button>
+            <button data-tool="ping" type="button" class="tool-btn" aria-pressed="false" aria-label="Point" title="Point: the fairy flies there"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ping"/></svg><span>Point</span></button>
+            <button data-tool="pen" type="button" class="tool-btn" aria-pressed="true" aria-label="Draw" title="Draw: drag to draw, click to point"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg><span>Draw</span></button>
             <button data-tool="circle" type="button" class="tool-btn" aria-pressed="false" aria-label="Circle" title="Circle: drag from the middle out"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-circle"/></svg><span>Circle</span></button>
             <button data-tool="arrow" type="button" class="tool-btn" aria-pressed="false" aria-label="Arrow" title="Arrow: drag towards the target"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg><span>Arrow</span></button>
           </div>
@@ -79,7 +79,7 @@
             </div>
           </div>
           <div class="tool-group" role="group" aria-label="Marks">
-            <button id="btn-pin" type="button" class="tool-btn" aria-pressed="false" aria-label="Pin" title="Pin: new marks stay until you clear them"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg><span>Pin</span></button>
+            <button id="btn-pin" type="button" class="tool-btn" aria-pressed="false" aria-label="Keep marks" title="Keep: new marks stay until you clear them"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg><span>Keep</span></button>
             <button id="btn-undo" type="button" class="tool-btn" aria-label="Undo" title="Undo the last mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
             <button id="btn-clear" type="button" class="tool-btn" aria-label="Clear" title="Clear all marks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear</span></button>
           </div>
@@ -87,7 +87,7 @@
 
         <form id="hint-form" class="hint-form">
           <label class="sr-only" for="hint-input">Hint for the player</label>
-          <input id="hint-input" type="text" class="field hint-input" maxlength="200" placeholder="Write a hint" title="Put a button in [brackets] and a word to colour in *stars*" autocomplete="off">
+          <input id="hint-input" type="text" class="field hint-input" maxlength="200" placeholder="Write a hint, like: hit the crystal" title="Put a button in [brackets] and a word to colour in *stars*" autocomplete="off">
           <button id="btn-hint-top" type="button" class="tool-btn hint-top" aria-pressed="false" aria-label="Hint at top" title="Hint at top: show hints at the top of their screen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top"/></svg><span>Hint at top</span></button>
           <button id="btn-send-hint" type="submit" class="btn primary hint-send">Send</button>
         </form>
@@ -95,7 +95,7 @@
 
       <section id="stream-panel" class="panel" aria-label="Stream" hidden>
         <div class="panel-header">
-          <h2 class="panel-title">Stream</h2>
+          <h2 class="panel-title">Picture</h2>
           <button id="btn-stream-close" type="button" class="icon-btn" aria-label="Close stream settings" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
         <div class="panel-body">
@@ -103,8 +103,8 @@
             <div class="actions">
               <button type="button" class="btn" data-app="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off"/></svg>Hide tools</button>
               <button type="button" class="btn" data-app="monitor" data-needs="monitors"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-swap"/></svg>Other monitor</button>
-              <button type="button" class="btn" data-app="restart" data-needs="streaming"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-repeat"/></svg>Restart stream</button>
-              <button type="button" class="btn danger" data-app="stop" data-needs="streaming"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"/></svg>Stop stream</button>
+              <button type="button" class="btn" data-app="restart" data-needs="streaming"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-repeat"/></svg>Restart picture</button>
+              <button type="button" class="btn danger" data-app="stop" data-needs="streaming"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"/></svg>Stop watching</button>
             </div>
             <p class="hint-text">Press Ctrl+Alt+D to bring hidden tools back, or click Navi by the clock.</p>
           </div>
@@ -165,6 +165,7 @@
             <button id="btn-delete-game" type="button" class="icon-btn danger" aria-label="Delete this game" title="Delete this game"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg></button>
           </div>
           <button id="btn-show-card" type="button" class="toggle" aria-pressed="false">Show on their screen</button>
+          <p class="hint-text legend"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"/></svg> sends it now. <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-repeat"/></svg> repeats it later, until they know it.</p>
           <ul id="notes-list" class="list notes-list"></ul>
           <div class="group">
             <h3>Add a game</h3>
@@ -212,7 +213,7 @@
 
           <div class="group">
             <h3>Send a picture</h3>
-            <p class="hint-text">A map, a guide page or a photo. It shows for 12 seconds. With Pin on, it stays until you hide it.</p>
+            <p class="hint-text">A map, a guide page or a photo. It shows for 12 seconds. With Keep on, it stays until you hide it.</p>
             <div class="actions">
               <label class="btn file-btn"><input id="picture-input" class="sr-only" type="file" accept="image/*"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-image"/></svg>Choose a picture</label>
               <button id="btn-picture-hide" type="button" class="btn ghost">Hide it</button>

@@ -379,7 +379,7 @@ function runHome() {
     if (found.link) return {};
     return {
       error: found.removed
-        ? `${name} does not trust this PC any more. Pair with it again.`
+        ? `${name} no longer lets this PC in. Connect to it again with new numbers.`
         : `Could not find ${name}. Is it on, with Navi open?`,
     };
   }
@@ -442,7 +442,7 @@ function runHome() {
     // Without this, a failed load leaves an invisible window over the whole desktop.
     win.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
       if (!isMainFrame || code === -3) return; // -3: superseded by another navigation
-      failed = 'Could not reach their PC. Is Navi running there? If its address changed, pair again.';
+      failed = 'Could not reach their PC. Is Navi running there? Then try again.';
       win.destroy();
     });
     const query = over ? `?over=1${size ? `&stream=${size.w}x${size.h}` : ''}` : '';
@@ -611,7 +611,7 @@ function runHome() {
     paste() {
       if (stream) return { error: STOP_FIRST };
       const parsed = parsePairingLink(clipboard.readText());
-      if (!parsed) return { error: 'There is no pairing link on the clipboard. It looks like http://192.168.1.20:47800/#…' };
+      if (!parsed) return { error: 'You have not copied a Navi link yet. It looks like http://192.168.1.20:47800/#…' };
       pairWith(parsed.link, new URL(parsed.link).hostname);
       return {};
     },
@@ -832,10 +832,11 @@ function runHostMode(firstTime) {
         click: () => showHome(),
       },
       {
-        label: 'Pair a device',
+        label: 'Let a helper in',
         click: () => {
-          if (pairing.status) newCode();
           showHome('helpers');
+          if (!pairing.code) newCode();
+          sendState();
         },
       },
       {
@@ -894,6 +895,7 @@ function runHostMode(firstTime) {
       page,
       tour: touring,
       pairing,
+      adding,
       hosts: hosts.length ? hosts : ['127.0.0.1'],
       offline: !hosts.length,
       paused: server.paused,
@@ -910,13 +912,20 @@ function runHostMode(firstTime) {
     if (homeWin && server) homeWin.webContents.send('state', state());
   }
 
+  let adding = false; // showing the way in for a new helper
   function newCode() {
+    adding = true;
     pairing = { code: isSecond ? '' : server.openPairing(), status: '' };
   }
 
   // A code works only while it is on show.
   function goTo(to) {
-    if (to === 'helpers' && (page !== to || !homeWin)) newCode();
+    if (to === 'helpers' && (page !== to || !homeWin || touring)) {
+      adding = isSecond || touring || !server.trusted.length;
+      pairing = { code: '', status: '' };
+      if (adding) newCode();
+      else server.closePairing();
+    }
     if (to !== 'helpers') server.closePairing();
     page = to;
   }
@@ -950,6 +959,11 @@ function runHostMode(firstTime) {
       goTo(to);
       sendState();
     },
+    add() {
+      if (!server) return;
+      newCode();
+      sendState();
+    },
     code() {
       if (!server || page !== 'helpers') return;
       newCode();
@@ -977,17 +991,21 @@ function runHostMode(firstTime) {
     },
     demo: () => ({ ok: Boolean(server && server.demo()) }),
     journal: () => openJournal(),
+    quit: () => app.quit(),
     distrust(id) {
       const helper = server && server.trusted.find((h) => h.id === id);
       if (!helper) return;
       const choice = dialog.showMessageBoxSync(homeWin, {
         title: 'Navi',
-        message: `Stop trusting ${helper.name}?`,
-        detail: 'It is disconnected now, and needs a new code to come back.',
-        buttons: ['Stop trusting', 'Cancel'],
+        message: `Stop letting in ${helper.name}?`,
+        detail: 'They can no longer see your screen, and need new numbers to come back.',
+        buttons: ['Stop letting them in', 'Cancel'],
         cancelId: 1,
       });
-      if (choice === 0 && server) server.removeTrusted(id);
+      if (choice === 0 && server) {
+        server.removeTrusted(id);
+        if (!server.trusted.length && !pairing.code) newCode();
+      }
       sendState();
     },
     draw: () => isSecond && drawOverMoonlight(),

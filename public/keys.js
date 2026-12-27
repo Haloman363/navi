@@ -16,8 +16,8 @@
 
   // Where it is, in words, for people who do not know the names yet.
   var WHERE = {
-    a: 'Bottom one of the four on the right', b: 'Right one of the four on the right',
-    x: 'Left one of the four on the right', y: 'Top one of the four on the right',
+    a: 'Bottom of the four buttons on the right', b: 'Right of the four buttons on the right',
+    x: 'Left of the four buttons on the right', y: 'Top of the four buttons on the right',
     lb: 'Top left edge, left index finger', rb: 'Top right edge, right index finger',
     lt: 'Left trigger, underneath', rt: 'Right trigger, underneath',
     l3: 'Push the left stick in until it clicks', r3: 'Push the right stick in until it clicks',

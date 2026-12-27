@@ -575,6 +575,15 @@ function createServer({
     }
   }
 
+  // Nobody starts watching unnoticed. A phone that drops off for a moment is not news.
+  let lastGuideAt = -Infinity;
+  function announce() {
+    if (guideCount() || closed() || Date.now() - lastGuideAt < 60000) return;
+    for (const c of clients) {
+      if (c.role === 'overlay') sendJson(c, { t: 'watching' });
+    }
+  }
+
   function dropSockets(id) {
     for (const c of clients) {
       if (c.trustedId === id) c.ws.close(4001, 'unauthorized');
@@ -701,6 +710,7 @@ function createServer({
       if (!client.authed) return;
       clients.delete(client);
       if (client.role === 'guide') {
+        lastGuideAt = Date.now();
         broadcastState();
       } else if (client.role === 'overlay' && overlayCount() === 0) {
         setVisible(false);
@@ -736,6 +746,7 @@ function createServer({
         client.authed = true;
         client.role = msg.role;
         client.trustedId = helper ? helper.id : null;
+        if (client.role === 'guide') announce();
         clients.add(client);
         if (client.role === 'guide') {
           broadcastState();

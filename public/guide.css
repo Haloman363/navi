@@ -353,3 +353,18 @@ html.is-over .status:is(.ok, .bad) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Words under the icons wherever they fit */
+@media (min-width: 1280px) {
+  html.is-over .dock .tool-btn, html.is-over .dock .chip-btn { flex-direction: column; gap: 2px; height: 46px; min-width: 46px; padding: 0 4px; font-size: 11px; line-height: 1.1; }
+  html.is-over .dock .tool-btn > span:not(.swatch), html.is-over .dock .chip-btn > span { display: inline; }
+  html.is-over .dock .hint-top > span { width: 44px; white-space: normal; text-align: center; font-size: 10px; line-height: 1; }
+  html.is-over .chip-btn.card-active::after { right: 8px; }
+}
+@media (min-width: 1100px) {
+  html:not(.is-over) .toolbar .tool-btn { flex-direction: column; gap: 2px; height: 46px; min-width: 46px; padding: 0 4px; font-size: 11px; line-height: 1.1; }
+  html:not(.is-over) .toolbar .tool-btn > span:not(.swatch) { display: inline; }
+}
+
+.legend .i { width: 15px; height: 15px; vertical-align: -3px; }
+@media (max-width: 599px), (pointer: coarse) { .legend { display: none; } } /* the words are on the buttons */

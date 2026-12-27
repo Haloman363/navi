@@ -54,14 +54,16 @@
     <header><div class="brand"><img src="../public/fairy.svg" width="34" height="34" alt="">Navi <small class="version"></small></div><button type="button" id="tour-skip" class="btn ghost">Skip</button></header>
     <div id="tour-steps">
       <article data-tour="player">
-        <h1 tabindex="-1">Let your helper in</h1>
+        <h1 id="tour-title" tabindex="-1"></h1>
         <p id="tour-words"></p>
         <div class="tour-box">
           <div id="tour-code" aria-live="polite"></div>
-          <div id="tour-done" hidden><i class="tick"></i><b>They're in!</b></div>
+          <div id="tour-done" hidden><i class="tick"></i><b>They can see your screen now</b></div>
           <div id="tour-old" hidden><p>These numbers no longer work.</p><button type="button" class="btn" data-action="code">Get new ones</button></div>
           <img id="tour-qr" width="168" height="168" alt="QR code for your helper's phone" hidden>
         </div>
+        <p id="tour-waiting" class="hint-text"><i class="spin"></i>Waiting for your helper…</p>
+        <p id="tour-privacy" class="hint-text">They will see whatever is on this screen, and can point at things. Navi never clicks or types for them. To stop sharing, press Ctrl, Alt and N together.</p>
         <button type="button" id="tour-phone" class="btn" aria-pressed="false">My helper is using a phone</button>
       </article>
       <article data-tour="player">
@@ -69,41 +71,34 @@
         <h1 tabindex="-1">A fairy shows you the way</h1>
         <p>When your helper points at something, a fairy flies there. Their words appear at the bottom of your screen.</p>
         <button type="button" id="tour-demo" class="btn big">Show me</button>
-        <p id="tour-demo-note" class="hint-text" role="status">In your game's display settings, choose <b>Borderless</b> or <b>Windowed</b>, or the fairy stays hidden behind it.</p>
+        <p id="tour-demo-note" class="hint-text" role="status">If you ever can't see it in a game, tell your helper. They can fix that.</p>
       </article>
       <article data-tour="player">
-        <h1 tabindex="-1">Answer without leaving the game</h1>
-        <p>You don't have to, but it helps them know.</p>
-        <table>
-          <thead><tr><td></td><th scope="col">Controller</th><th scope="col">Keyboard</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Got it</th><td>Hold <kbd>View</kbd> and press <kbd>Up</kbd></td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>G</kbd></td></tr>
-            <tr><th scope="row">Show me again</th><td>Hold <kbd>View</kbd> and press <kbd>Right</kbd></td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>A</kbd></td></tr>
-            <tr><th scope="row">Help!</th><td>Hold <kbd>View</kbd> and press <kbd>Left</kbd></td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd></td></tr>
-          </tbody>
-        </table>
-        <p class="hint-text">Up, Right and Left are on the D-pad, the plus-shaped button. View is the small button left of the middle.</p>
+        <svg viewBox="0 0 240 130" aria-hidden="true"><circle class="glow" cx="120" cy="72" r="56"/><path class="body" d="M84 38h72c22 0 31 17 35 39 3 18 1 35-12 35-12 0-18-18-29-23H90c-11 5-17 23-29 23-13 0-15-17-12-35 4-22 13-39 35-39z"/><path class="ink" d="M82 54v18M73 63h18"/><path class="mark" d="M73 63h7"/><circle class="lit" cx="110" cy="56" r="5"/><circle class="dot" cx="130" cy="56" r="4"/><circle class="dot" cx="154" cy="53" r="4.5"/><circle class="dot" cx="154" cy="73" r="4.5"/><circle class="dot" cx="144" cy="63" r="4.5"/><circle class="dot" cx="164" cy="63" r="4.5"/><circle class="line" cx="105" cy="81" r="8"/><circle class="line" cx="135" cy="81" r="8"/><path class="mark" d="M60 63l-14-26M110 47V20"/></svg>
+        <h1 tabindex="-1">Need help while playing?</h1>
+        <p><b>With a controller:</b> hold the small button left of the middle, and press left on the plus-shaped button.</p>
+        <p><b>With a keyboard:</b> press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd> together.</p>
+        <p class="hint-text">Your helper gets a message right away. You can find this again in Settings.</p>
       </article>
       <article data-tour="player">
         <img src="../public/fairy.svg" width="110" height="110" alt="">
         <h1 tabindex="-1">You're ready to play</h1>
-        <p>Start your game whenever you like. Navi keeps running by the clock, and your helper can come and go by themselves.</p>
-        <p class="hint-text">They can see your screen while Navi is open. To take a break, press Ctrl+Alt+N, or open Navi again and turn off Share screen.</p>
+        <p>Now start your game. This window closes, but Navi stays on, so your helper can still see your screen.</p>
+        <p><b>Finished playing?</b> Open Navi again and press <b>Turn Navi off</b>. To stop sharing for a moment, press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd> together.</p>
       </article>
 
       <article data-tour="helper">
         <svg viewBox="0 0 240 130" aria-hidden="true"><circle class="glow" cx="120" cy="62" r="56"/><rect class="body" x="52" y="16" width="136" height="84" rx="9"/><path class="line" d="M104 116h32M120 101v14"/><path class="mark" d="M78 48v20M88 48h12v10H88v10h12M112 48v20M130 48v20M142 48h12v20h-12zM166 48v20"/></svg>
         <h1 tabindex="-1">Start on their PC</h1>
         <p>Open Navi there and choose <b>I am playing</b>. It shows six numbers. You need them only the first time.</p>
-        <p class="hint-text">Navi goes on both PCs. To see their game smoothly, you also need Moonlight here and Sunshine there.</p>
       </article>
       <article data-tour="helper">
         <svg viewBox="0 0 240 130" aria-hidden="true"><circle class="glow" cx="120" cy="62" r="56"/><rect class="body" x="52" y="16" width="136" height="84" rx="9"/><path class="line" d="M104 116h32M120 101v14"/><path class="hill" d="M58 84l24-24 17 15 27-32 56 51H64a6 6 0 0 1-6-6z"/><path class="mark" d="M155 34c12 5 14 20 5 29-9 8-25 7-31-3-7-12 1-26 15-28 9-1 17 2 21 8"/><path class="pointer" d="M163 47l26 11-11 4-5 11z"/></svg>
         <h1 tabindex="-1">Then point the way</h1>
         <ul class="ways">
-          <li><b>Click</b> to send the fairy to a spot.</li>
-          <li><b>Drag</b> to draw on their screen. It fades by itself.</li>
-          <li><b>Type</b> a hint, such as [X] open the door. The X button lights up for them.</li>
+          <li><b>Click</b> to point at a spot. A small fairy flies there on their screen.</li>
+          <li><b>Drag</b> to draw. It fades by itself.</li>
+          <li><b>Type</b> a hint. You can add a picture of the button to press.</li>
         </ul>
       </article>
     </div>
@@ -121,11 +116,12 @@
         <button type="button" data-page="fairy" data-for="player second"><svg><use href="#i-fairy"/></svg>Fairy</button>
         <button type="button" data-page="settings"><svg><use href="#i-settings"/></svg>Settings</button>
       </nav>
-      <div class="who"><span id="who"></span><button type="button" id="who-switch" class="btn ghost">Switch</button></div>
+      <div class="who"><span id="who"></span><button type="button" id="who-switch" class="btn ghost">Change</button></div>
       <div class="status">
         <p role="status"><i id="dot"></i><b id="status"></b></p>
         <p id="status-more"></p>
         <label class="switch" data-for="player second"><input type="checkbox" role="switch" id="sharing"><i></i> Share screen</label>
+        <button type="button" id="turn-off" class="btn" data-action="quit" data-for="player second">Turn Navi off</button>
       </div>
     </aside>
 
@@ -146,20 +142,25 @@
         </div>
         <div id="ready">
           <div class="card">
-            <div class="pc"><span class="tile"><svg><use href="#i-screen"/></svg></span><div><b class="pc-name"></b><small class="pc-address"></small></div></div>
+            <div class="pc"><span class="tile"><svg><use href="#i-screen"/></svg></span><div><b class="pc-name"></b><small>Ready when you are</small></div></div>
             <form id="watch">
               <div class="wide"><label for="app">What to watch</label><select id="app" class="field"></select></div>
+              <div class="wide foot">
+                <i id="app-spin" class="spin"></i><p id="app-note" class="hint-text" role="status"></p>
+                <button type="button" id="retry" class="btn ghost" hidden>Try again</button>
+                <button type="submit" class="btn primary">Watch and draw</button>
+              </div>
+              <details class="wide">
+                <summary>Picture quality</summary>
+                <div class="two">
               <div><label for="size">Picture size</label><select id="size" class="field">
                 <option value="">As set in Moonlight</option><option value="1280x720">720p</option><option value="1920x1080">1080p</option><option value="2560x1440">1440p</option><option value="3840x2160">4K</option>
               </select></div>
               <div><label for="rate">Frames a second</label><select id="rate" class="field">
                 <option value="">As set in Moonlight</option><option>30</option><option>60</option><option>120</option>
               </select></div>
-              <div class="wide foot">
-                <i id="app-spin" class="spin"></i><p id="app-note" class="hint-text" role="status"></p>
-                <button type="button" id="retry" class="btn ghost" hidden>Try again</button>
-                <button type="submit" class="btn primary">Watch and draw</button>
-              </div>
+                </div>
+              </details>
             </form>
             <div id="unpaired" class="callout" hidden>
               <h2>Moonlight does not know this PC yet</h2>
@@ -167,13 +168,14 @@
               <div class="buttons"><button type="button" class="btn primary" data-action="moonlight">Open Moonlight</button><button type="button" class="btn ghost" data-action="recheck">Check again</button></div>
             </div>
             <div id="missing" class="callout" hidden>
-              <h2>Get Moonlight to watch smoothly</h2>
-              <p>Moonlight is a free app that shows their screen. Navi could not find it on this PC.</p>
+              <h2>One more free program shows their game smoothly</h2>
+              <p>It is called Moonlight, and goes on this PC. Their PC needs its partner, Sunshine. Or try the simple picture for now, below.</p>
               <div class="buttons"><button type="button" class="btn primary" data-action="install">Get Moonlight</button><button type="button" class="btn ghost" data-action="locate">I have it already</button></div>
             </div>
             <div id="starting" class="callout" hidden>
-              <h2><i class="spin"></i>Starting Moonlight…</h2>
-              <p>The drawing tools appear when the picture does.</p>
+              <h2><i class="spin"></i>Opening their screen…</h2>
+              <p>This can take a few seconds. The drawing tools appear with the picture.</p>
+              <p id="slow" role="status" hidden>This is taking longer than usual. If Moonlight shows a message, follow it. Or press Stop and try the simple picture.</p>
               <div class="buttons"><button type="button" class="btn" data-action="stop">Stop</button></div>
             </div>
             <div id="streaming" class="callout" hidden>
@@ -183,11 +185,12 @@
             </div>
           </div>
           <div id="others">
-            <h2 class="group">Other ways to draw</h2>
+            <h2 class="group">If the picture does not open</h2>
             <div class="card rows">
-              <div class="row"><div><b>Over a stream I started</b><small>Moonlight is already open. Navi puts the drawing tools on top.</small></div><button type="button" class="btn" data-action="draw">Draw</button></div>
-              <div class="row"><div><b>Without Moonlight</b><small>Draw on a still picture of their screen that updates slowly.</small></div><button type="button" class="btn" data-action="window">Open</button></div>
+              <div class="row"><div><b>I can already see their game in Moonlight</b><small>Only add the drawing tools.</small></div><button type="button" class="btn" data-action="draw">Draw</button></div>
+              <div class="row"><div><b>Try the simple picture</b><small>Less smooth, but it needs no other program.</small></div><button type="button" class="btn" data-action="window">Open</button></div>
             </div>
+            <p class="hint-text under">They can't see your marks? In their game's display settings, choose <b>Borderless</b> or <b>Windowed</b>.</p>
           </div>
         </div>
       </section>
@@ -196,30 +199,34 @@
         <header><h1>Connection</h1><p id="connection-lead"></p></header>
         <div id="paired" class="card rows">
           <div id="known"></div>
-          <div class="row" id="pair-another"><div><b>Pair with another PC</b><small>You need a code only the first time. Navi remembers the others.</small></div><button type="button" class="btn" data-action="forget">Pair another</button></div>
+          <div class="row" id="pair-another"><div><b>Help on another PC too</b><small>You need six numbers only the first time. Navi remembers this one.</small></div><button type="button" class="btn" data-action="forget">Add another PC</button></div>
         </div>
         <form id="pair" class="card">
           <fieldset>
             <legend>1. Choose their PC</legend>
-            <p class="hint-text">Ask them to open Navi and choose <b>I am playing</b>. A 6-digit code appears there.</p>
+            <p class="hint-text">Open Navi on their PC and choose <b>I am playing</b>. It shows six numbers.</p>
             <div id="players"></div>
-            <div class="looking"><p id="looking" class="hint-text" role="status"></p><button type="button" id="again" class="btn ghost">Look again</button></div>
-            <details id="manual">
-              <summary>Type the address instead</summary>
-              <label for="address">Address shown next to the code</label>
-              <input id="address" class="field" placeholder="192.168.1.20" autocomplete="off" spellcheck="false">
-            </details>
+            <div class="looking"><i id="look-spin" class="spin"></i><p id="looking" class="hint-text" role="status"></p><button type="button" id="again" class="btn">Look again</button></div>
           </fieldset>
-          <div class="step">
-            <label for="code">2. Type the code on their screen</label>
+          <div class="step" id="code-step">
+            <label for="code">2. Type the six numbers you see on their PC</label>
             <div class="code-row">
               <div class="code"><input id="code" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="pair-error"><span></span><span></span><span></span><span></span><span></span><span></span></div>
               <button type="submit" class="btn primary">Connect</button>
             </div>
+            <p id="code-wait" class="hint-text">First we need to find their PC.</p>
             <p id="pair-error" class="error" role="alert" hidden></p>
           </div>
+          <div class="step">
+            <details id="manual">
+              <summary>Other ways to connect</summary>
+              <label for="address">Their PC's network address. On their PC, press "Helper can't connect?" to see it.</label>
+              <input id="address" class="field" placeholder="192.168.1.20" autocomplete="off" spellcheck="false">
+              <p class="hint-text">Or, if they sent you a link, copy it and press this.</p>
+              <button type="button" class="btn" data-action="paste">Use copied link</button>
+            </details>
+          </div>
         </form>
-        <div id="paste" class="card rows"><div class="row"><div><b>Got a link instead?</b><small>Copy the link they sent you, then use it here.</small></div><button type="button" class="btn" data-action="paste">Use copied link</button></div></div>
       </section>
 
       <!-- Player -->
@@ -228,17 +235,23 @@
         <p id="blocked" class="notice" role="status" hidden></p>
         <p id="offline" class="notice" hidden>This PC is not on a network, so other devices cannot reach it yet.</p>
 
+        <div id="all-set" class="card" data-for="player">
+          <i class="tick"></i>
+          <div><h2>You're all set. Start your game!</h2><p id="all-set-words"></p></div>
+          <button type="button" class="btn" data-action="add">Add another helper</button>
+        </div>
+
         <div id="code-card" class="card split" data-for="player">
           <div>
             <h2>Helper on a PC</h2>
-            <p id="code-words">On their PC, open Navi, choose <b>I am supporting</b> and type this code.</p>
+            <p id="code-words">Read these numbers to them. On their PC, they open Navi, choose <b>I am supporting</b> and type them in.</p>
             <p id="code-after" hidden></p>
-            <p class="meta">Address <span class="host"></span></p>
+            <details id="cant"><summary>Helper can't connect?</summary><p>Both PCs need the same home internet. They can also type this address: <span class="host"></span></p></details>
           </div>
           <div class="well">
             <div id="pair-code"></div>
             <p id="pair-note" class="hint-text">Works once, for 10 minutes</p>
-            <div id="pair-ended" role="status" hidden><p></p><button type="button" class="btn" data-action="code">New code</button></div>
+            <div id="pair-ended" role="status" hidden><p></p><button type="button" class="btn" data-action="code">New numbers</button></div>
           </div>
         </div>
 
@@ -250,13 +263,13 @@
         </div>
 
         <div class="card" id="connected">
-          <h2>Connected now</h2>
+          <h2>Watching now</h2>
           <ul id="guides"></ul>
-          <p id="nobody" class="hint-text">Nobody yet. Helpers show up here while they are watching.</p>
+          <p id="nobody" class="hint-text">Nobody. Helpers show up here while they can see your screen.</p>
         </div>
         <div class="card" id="trusted" data-for="player">
-          <h2>Trusted PCs</h2>
-          <p class="hint-text">These can connect without a code whenever Navi is running.</p>
+          <h2>Who can join without numbers</h2>
+          <p class="hint-text">They can see this screen whenever Navi is open and Share screen is on.</p>
           <div id="trusted-list"></div>
         </div>
       </section>
@@ -281,23 +294,20 @@
         <p class="error" role="alert" hidden></p>
 
         <div class="card rows" data-for="player">
-          <label class="row"><span><b>Safe mode</b><small>Navi leaves the screen by itself while anti-cheat software is running.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="safe"><i></i></span></label>
-          <label class="row"><span><b>Answer with the controller</b><small>Hold View and press the D-pad to say "Got it" or "Show me again".</small></span><span class="switch"><input type="checkbox" role="switch" data-set="pad"><i></i></span></label>
+          <label class="row"><span><b>Stop in games that don't allow helpers</b><small>Some online games have rules against programs like Navi, so it stops by itself while you play them. Best left on.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="safe"><i></i></span></label>
+          <label class="row"><span><b>Answer with the controller</b><small>Hold the small button left of the middle (View), then press the plus-shaped button: left for help, up for "Got it", right for "Show me again", down for "Where?".</small></span><span class="switch"><input type="checkbox" role="switch" data-set="pad"><i></i></span></label>
         </div>
 
         <div class="card rows">
-          <div class="row" data-for="helper"><div><b>I am supporting</b><small>You watch someone play and draw on their screen.</small></div><button type="button" class="btn" data-role="player">I am playing instead</button></div>
-          <div class="row" data-for="player"><div><b>I am playing</b><small>Your helper draws on this screen.</small></div><button type="button" class="btn" data-role="helper">I am supporting instead</button></div>
           <div class="row" data-for="second"><div><b>I am supporting, from this PC</b><small>To draw on their own screen instead, connect to Navi on their PC.</small></div><button type="button" class="btn" data-role="helper">Connect to their PC</button></div>
           <div class="row" data-for="helper"><div><b>Moonlight</b><small id="moonlight-path">Looking for it…</small></div><div class="buttons"><button type="button" class="btn" id="moonlight-change" data-action="locate">Change</button><button type="button" class="btn" id="moonlight-open" data-action="moonlight">Open</button></div></div>
           <div class="row" data-for="player second"><div><b>Adventure journal</b><small>The moments you saved, with pictures.</small></div><button type="button" class="btn" data-action="journal">Open</button></div>
           <div class="row" data-for="player helper"><div><b>Introduction</b><small>The few pages you saw the first time.</small></div><button type="button" class="btn" id="tour-again">Show it again</button></div>
-          <label class="row"><span><b>Update automatically</b><small>New versions install when you close Navi.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="updates"><i></i></span></label>
+          <label class="row"><span><b>Update automatically</b><small>New versions install when Navi turns off.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="updates"><i></i></span></label>
         </div>
 
-        <div class="card rows">
-          <div class="row" data-for="helper"><div><b>Second-screen mode for online games</b><small>Some games do not allow drawing on the screen. Navi then runs only on this PC, and your hints appear on a phone or tablet beside the player.</small></div><button type="button" class="btn" data-action="second">Switch</button></div>
-          <div class="row" data-for="player"><div><b>Second-screen mode for online games</b><small>Some games do not allow drawing on the screen. Navi can run on your helper's PC instead, with the hints on a phone or tablet beside you. Turn it on here only if this is the helper's PC.</small></div><button type="button" class="btn" data-action="second">Turn on here</button></div>
+        <div class="card rows" data-for="helper second">
+          <div class="row" data-for="helper"><div><b>For online games: hints on a phone or tablet</b><small>Some online games block apps that draw on the screen. Then your hints can appear on a phone or tablet next to the player, and Navi runs only on this PC.</small></div><button type="button" class="btn" data-action="second">Use a phone or tablet</button></div>
           <div class="row" data-for="second"><div><b>Second-screen mode is on</b><small>Navi runs only on this PC, next to Moonlight. Close it on the player's PC.</small></div><button type="button" class="btn" data-action="second">Turn off</button></div>
         </div>
 
@@ -310,7 +320,7 @@
             <div data-for="player"><dt>Show me again</dt><dd>A</dd></div>
             <div data-for="player"><dt>Where?</dt><dd>W</dd></div>
             <div data-for="player second"><dt>Save this moment</dt><dd>J</dd></div>
-            <div data-for="player second"><dt>Pause or resume</dt><dd>N</dd></div>
+            <div data-for="player second"><dt>Stop or start sharing</dt><dd>N</dd></div>
           </dl>
         </div>
         <p class="about"><span id="version"></span><button type="button" class="btn" id="update" data-action="update" hidden></button></p>

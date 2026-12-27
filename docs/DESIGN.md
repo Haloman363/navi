@@ -133,6 +133,7 @@ Server to client:
 | `stroke`, `remove`, `clear`, `say`, `cheer` | Relayed to every other authenticated client. All but `remove` and `clear` carry `by`, the guide's id |
 | `{t:'reply', kind}` | The player's answer, to everyone |
 | `{t:'saved', ok}` | A moment was, or could not be, saved to the journal |
+| `{t:'watching'}` | The first helper has connected; overlays only, at most once a minute |
 | `{t:'help'}` | The player pressed the help key; guides only |
 | binary message | JPEG answering `frame` |
 | `{t:'noframe', reason:'paused'\|'unavailable'}` | No image |

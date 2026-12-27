@@ -25,7 +25,7 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 
 ## What it does
 
-- **Ping and draw.** Tap to lock on to a spot; drag for a pen line, circle or arrow. Marks fade unless pinned.
+- **Point and draw.** Tap to send the fairy to a spot; drag for a pen line, circle or arrow. Marks fade unless pinned.
   On a PC, right-click for a ring of tools around your pointer.
 - **Show the button.** Put `[R3]` or `[Shift]` in a hint, and a controller or keyboard lights it up on their screen
   and says where it is. Put a word in `*stars*` to colour it.
@@ -36,8 +36,8 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 - **Share the adventure.** Send a map or photo, keep a quest list, cheer with a burst of sparkles, and save moments to a
   picture journal on their PC.
 - **Help together.** Each helper gets a name and a fairy of their own colour.
-- **Leave the player in charge.** They can ask for help or pause Navi with a shortcut. Pausing also stops
-  sharing their screen.
+- **Leave the player in charge.** A notice tells them when a helper starts watching. They can ask for help, stop sharing
+  with a shortcut, or turn Navi off.
 
 | Start the stream from Navi | Draw right over it |
 |:---:|:---:|
@@ -71,13 +71,13 @@ borderless window, not fullscreen.
 For games with anti-cheat, use **second-screen mode**, where nothing of Navi runs on the player's PC:
 
 1. Quit Navi on the player's PC. Start it on **your** PC instead, next to Moonlight.
-2. In Navi's settings, turn on **Second-screen mode for online games**.
+2. In Navi's settings, under **For online games**, choose **Use a phone or tablet**.
 3. The player scans the first code with a phone or tablet and puts it beside their screen. You scan the second, or pick
    **Draw over Moonlight** on Navi's Devices page.
 
 Navi shares only the Moonlight window. On Linux with Wayland, the system asks you which window to share.
 
-If Navi does run on the player's PC, **safe mode** closes the overlay and stops screen capture and controller reading
+If Navi does run on the player's PC, **safe mode** ("Stop in games that don't allow helpers" in settings) closes the overlay and stops screen capture and controller reading
 when it finds a known anti-cheat. It checks every 10 seconds and cannot know them all, so it is a safety net: quit Navi
 before you start the game. Some games ban outside help of any kind, so check their rules too.
 

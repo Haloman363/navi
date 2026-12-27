@@ -104,15 +104,15 @@ async function pair(address, code, device) {
   const target = parseAddress(address);
   const digits = String(code || '').replace(/\D/g, '');
   if (!target) return { error: 'That address does not look right. It should be like 192.168.1.20.' };
-  if (digits.length !== 6) return { error: 'The code has 6 digits.' };
+  if (digits.length !== 6) return { error: 'Type all six numbers.' };
   const headers = { 'X-Navi-Code': digits, 'X-Navi-Device': device, 'X-Navi-Name': encodeURIComponent(os.hostname().slice(0, 64)) };
   if (!device) delete headers['X-Navi-Device'];
   const answer = await ask(target, { headers, timeout: 5000 });
   if (!answer) return { error: 'That PC did not answer. Is Navi open there, and allowed through its firewall?' };
-  if (answer.status === 403) return { error: 'That code is not right. Check it on the player\'s screen.' };
+  if (answer.status === 403) return { error: 'Those numbers are not right. Check them on their PC.' };
   const token = answer.body && answer.body.token;
   if (answer.status !== 200 || !/^[0-9a-f]{32}$/.test(token)) {
-    return { error: 'That PC is not showing a code. Open Navi there, choose Helpers, and use the code it shows.' };
+    return { error: 'That PC is not showing any numbers. Open Navi there, choose Helpers, then Add another helper.' };
   }
   return { link: `http://${target.host}:${target.port}/#${token}`, name: cleanName(answer.body.name, target.host), trusted: answer.body.trusted === true };
 }

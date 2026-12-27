@@ -186,3 +186,24 @@ test('only in second-screen mode can the player\'s page ask for the picture', as
     assert.equal(player.last('state').secondScreen, secondScreen);
   }
 });
+
+test('the player is told when somebody starts watching, once', async (t) => {
+  const { server, overlay } = await (async () => {
+    const s = await createServer({ token: 'ab'.repeat(16), port: 0, host: '127.0.0.1' });
+    t.after(() => s.close());
+    const open = (role) => new Promise((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`);
+      const got = [];
+      ws.on('message', (d) => { got.push(JSON.parse(d).t); resolve({ ws, got }); });
+      ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', role, token: 'ab'.repeat(16) })));
+    });
+    return { server: { open }, overlay: await open('overlay') };
+  })();
+  const first = await server.open('guide');
+  first.ws.close();
+  await new Promise((r) => setTimeout(r, 60));
+  const again = await server.open('guide'); // a phone that dropped off for a moment
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(overlay.got.filter((m) => m === 'watching').length, 1);
+  assert.ok(!again.got.includes('watching'));
+});

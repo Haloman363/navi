@@ -216,12 +216,12 @@
     }, Navi.HINT_LIFE);
   }
 
-  function toast(text) {
+  function toast(text, ms) {
     clearTimeout(toastTimer);
     toastEl.textContent = text;
     toastEl.hidden = false;
     syncVisible();
-    toastTimer = setTimeout(function () { toastEl.hidden = true; syncVisible(); }, 2500);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; syncVisible(); }, ms || 2500);
   }
 
   function hidePicture() {
@@ -433,6 +433,7 @@
       syncVisible();
     },
     onReply: onReply,
+    onWatching: function () { toast('Your helper is watching now', 6000); },
     onSaved: function (ok) {
       toast(ok ? 'Saved to your journal' : 'Could not save this moment');
     },

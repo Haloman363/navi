@@ -27,7 +27,7 @@ function render(next) {
   if (state.view === 'choose') switching = false;
   const choosing = state.view === 'choose' || switching;
   $('#choose').hidden = !choosing;
-  $('#choose-back').hidden = !switching;
+  $('#choose-back').hidden = !switching || state.tour;
   $('#choose-later').hidden = switching;
   $('#tour').hidden = choosing || !state.tour;
   $('#app-shell').hidden = choosing || state.tour;
@@ -41,7 +41,7 @@ function render(next) {
     kind = nextKind;
     for (const el of $$('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(kind);
   }
-  setText('#who', kind === 'player' ? "I am playing" : "I am supporting");
+  setText('#who', kind === 'player' ? 'Playing' : 'Supporting');
   renderTour();
   const moved = page !== state.page;
   page = state.page;
@@ -105,9 +105,11 @@ function renderTour() {
   $('#tour-old').hidden = byPhone || !status || status === 'paired';
   $('#tour-qr').hidden = !byPhone || state.guides.length > 0;
   $('#tour-phone').hidden = here;
+  setText('#tour-title', here ? 'Your helper is connected' : 'Let your helper in');
+  $('#tour-waiting').hidden = $('#tour-privacy').hidden = here || status === 'locked' || status === 'expired';
   setText('#tour-words', here
-    ? 'You only do this once. Next time they come straight in.'
-    : byPhone ? 'They scan this with the camera of their phone. No app needed.' : 'Read these six numbers to them. They type them into Navi on their PC.');
+    ? 'Next time they need no numbers. A message on your screen tells you when they start watching.'
+    : byPhone ? "They point their phone's camera at this square. The phone must be on your home Wi-Fi." : 'Read these six numbers to them. They type them into Navi on their PC.');
   $('#tour-phone').setAttribute('aria-pressed', byPhone);
   setText('#tour-phone', byPhone ? 'My helper is using a PC' : 'My helper is using a phone');
   labelNext();
@@ -118,15 +120,15 @@ const steps = () => $$('#tour article').filter((el) => el.dataset.tour === touri
 function labelNext() {
   const last = step === steps().length - 1;
   const waiting = touring === 'player' && step === 0 && state.pairing.status !== 'paired' && !state.guides.length;
-  setText('#tour-next', last ? (touring === 'helper' ? 'Connect to their PC' : 'Close and play') : waiting ? 'Do this later' : 'Next');
+  setText('#tour-next', last ? (touring === 'helper' ? 'Connect to their PC' : 'Done') : waiting ? 'Do this later' : 'Next');
   $('#tour-next').classList.toggle('primary', !waiting);
+  $('#tour-next').classList.toggle('ghost', waiting);
 }
 
 function showStep() {
   const all = steps();
   for (const el of $$('#tour article')) el.hidden = el !== all[step];
-  $('#tour-back').disabled = step === 0;
-  $('#tour-skip').hidden = step === all.length - 1;
+  $('#tour-skip').hidden = step === all.length - 1 || (touring === 'player' && step === 0);
   $('#tour-dots').replaceChildren(...all.map((_, i) => Object.assign(document.createElement('i'), { className: i === step ? 'on' : '' })));
   $('#tour-dots').setAttribute('aria-label', `Page ${step + 1} of ${all.length}`);
   labelNext();
@@ -144,6 +146,11 @@ $('#tour-next').addEventListener('click', () => {
   showStep();
 });
 $('#tour-back').addEventListener('click', () => {
+  if (step === 0) { // back to the question
+    switching = true;
+    render(state);
+    return;
+  }
   step -= 1;
   showStep();
 });
@@ -168,7 +175,6 @@ $('#who-switch').addEventListener('click', () => {
 });
 $('#choose-back').addEventListener('click', () => {
   switching = false;
-  if (state.tour) call('tour', false);
   render(state);
 });
 
@@ -191,7 +197,8 @@ function renderSettings(moved) {
 
 async function showMoonlight() {
   const { path } = await call('where');
-  setText('#moonlight-path', path || 'Not found on this PC.');
+  setText('#moonlight-path', path ? 'The program Navi uses to show their screen. Ready.' : 'The program Navi uses to show their screen. Not found yet.');
+  $('#moonlight-path').title = path || '';
   setText('#moonlight-change', path ? 'Change' : 'Find it');
   $('#moonlight-open').hidden = !path;
 }
@@ -219,9 +226,9 @@ for (const box of $$('[data-choices]')) {
 // ---- Player ----
 
 const ENDED = {
-  paired: 'Your helper is paired',
+  paired: 'Your helper is connected',
   locked: 'Too many wrong tries',
-  expired: 'This code is too old',
+  expired: 'These numbers are too old',
 };
 let host = ''; // the address on show
 let shownLinks = '';
@@ -229,25 +236,33 @@ let shownLinks = '';
 function renderPlayer() {
   const { guides, hosts, pairing, settings, paused, blocked } = state;
   const count = guides.length ? `${guides.length} watching` : 'Nobody watching';
-  renderStatus(blocked || paused ? 'wait' : 'on', blocked ? 'Safe mode is on' : paused ? 'Paused' : 'Sharing', blocked ? 'Navi is off your screen' : count);
+  renderStatus(blocked || paused ? 'wait' : 'on', blocked ? 'Hidden for now' : paused ? 'Paused' : 'Sharing', blocked ? 'This game blocks Navi' : count);
   $('#sharing').checked = !paused && !blocked;
   $('#sharing').disabled = Boolean(blocked);
 
+  const letIn = kind === 'second' || state.adding || !state.trusted.length;
   setText('#helpers-title', kind === 'second' ? 'Devices' : 'Helpers');
-  setText('#helpers-lead', kind === 'second' ? 'Connect the screen beside the player.' : state.pairing.status === 'paired' ? 'You can close this window now. Navi keeps running.' : 'Let someone see your screen and draw on it.');
+  setText('#helpers-lead', kind === 'second' ? 'Connect the screen beside the player.' : state.pairing.status === 'paired' ? 'Closing this window does not turn Navi off.' : letIn ? 'Let someone see your screen and draw on it.' : 'Closing this window does not turn Navi off.');
   $('#blocked').hidden = !blocked;
-  setText('#blocked', blocked ? `Safe mode: ${blocked} is running, so Navi stays off your screen until it closes.` : '');
+  setText('#blocked', blocked ? `Navi is hiding, because your game uses ${blocked}, which may not allow it. It comes back when you close the game.` : '');
   $('#offline').hidden = !state.offline;
 
   const { code, status } = pairing;
+  if (kind === 'player') {
+    $('#all-set').hidden = letIn;
+    $('#code-card').hidden = !letIn;
+    const names = state.trusted.map((h) => h.name).join(' or ');
+    setText('#all-set-words', `Whoever helps you from ${names} can join by themselves.`);
+  }
+  $('#links').hidden = !letIn;
   $('#pair-code').hidden = $('#pair-note').hidden = !code;
   if ($('#pair-code').textContent !== code) {
     $('#pair-code').replaceChildren(...(code ? [code.slice(0, 3), code.slice(3)] : []).map((part) => Object.assign(document.createElement('span'), { textContent: part })));
   }
-  $('#code-card .meta').hidden = Boolean(status);
+  $('#cant').hidden = Boolean(status);
   $('#code-words').hidden = Boolean(status);
   $('#code-after').hidden = !status;
-  setText('#code-after', status === 'paired' ? 'This PC trusts them now, so they need no code next time.' : 'Make a new code and try again.');
+  setText('#code-after', status === 'paired' ? 'They need no numbers next time.' : 'Get new numbers and try again.');
   $('#pair-ended').hidden = !status;
   $('#pair-ended').className = status;
   setText('#pair-ended p', ENDED[status] || '');
@@ -262,8 +277,8 @@ function renderPlayer() {
   $('#trusted').hidden = kind === 'second' || !state.trusted.length;
   fillRows($('#trusted-list'), state.trusted.map((h) => ({
     name: h.name,
-    more: h.here ? 'Watching now' : `Paired on ${new Date(h.added).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`,
-    buttons: [['Remove', 'distrust', h.id, 'ghost']],
+    more: h.here ? 'Watching now' : `Added on ${new Date(h.added).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`,
+    buttons: [['Stop letting them in', 'distrust', h.id, 'ghost']],
   })));
 
   if (!hosts.includes(host)) host = hosts[0];
@@ -328,18 +343,17 @@ let wasPaired = true;
 
 function renderHelper(moved) {
   const { paired, watching, name, address } = state;
-  renderStatus(watching === 'starting' ? 'wait' : paired ? 'on' : '', watching === 'on' ? 'Streaming' : watching ? 'Starting' : state.finding ? 'Looking for it' : paired ? 'Paired' : 'Not paired', paired ? name : 'No PC yet');
+  renderStatus(watching === 'starting' ? 'wait' : paired ? 'on' : '', watching === 'on' ? 'Streaming' : watching ? 'Starting' : state.finding ? 'Looking for it' : paired ? 'Ready' : 'Not connected', paired ? name : 'No PC yet');
   $('#status-more').title = paired ? name : '';
   setText('.pc-name', name || 'their PC');
-  setText('.pc-address', address);
   setText('.app-name', state.app || 'Desktop');
-  setText('#connection-lead', paired ? 'You are paired, and ready to watch.' : 'Pair with the PC of the person you help.');
-  $('#pair').hidden = $('#paste').hidden = paired;
+  setText('#connection-lead', paired ? 'You are connected. Choose Watch to start.' : 'Connect to the PC of the person you help.');
+  $('#pair').hidden = paired;
   $('#paired').hidden = !state.known.length;
   $('#pair-another').hidden = !paired;
   fillRows($('#known'), state.known.map((k) => ({
     name: k.name,
-    more: k.current ? `${k.address}, in use now` : k.address,
+    more: k.current ? 'In use now' : 'Needs no numbers',
     buttons: [...(k.current ? [] : [['Connect', 'use', k.name]]), ['Remove', 'drop', k.name, 'ghost']],
   })));
   $('#not-paired').hidden = paired;
@@ -363,12 +377,16 @@ function renderHelper(moved) {
   renderWatch();
 }
 
+let slowTimer = null;
 function renderWatch() {
   const { watching } = state;
   $('#watch').hidden = Boolean(watching || moonlight);
   $('#missing').hidden = Boolean(watching) || moonlight !== 'missing';
   $('#unpaired').hidden = Boolean(watching) || moonlight !== 'unpaired';
   $('#starting').hidden = watching !== 'starting';
+  clearTimeout(slowTimer);
+  $('#slow').hidden = true;
+  if (watching === 'starting') slowTimer = setTimeout(() => { $('#slow').hidden = false; }, 20000);
   $('#streaming').hidden = watching !== 'on';
   $('#others').hidden = Boolean(watching);
 }
@@ -409,11 +427,15 @@ async function loadApps(chosen) {
   renderWatch();
 }
 
+let lookTimer = null;
+let lookedInVain = false;
 async function look() {
   if (looking) return;
   looking = true;
   $('#again').disabled = true;
-  $('#looking').textContent = 'Looking for their PC…';
+  clearTimeout(lookTimer);
+  $('#look-spin').hidden = false;
+  if (!lookedInVain) $('#looking').textContent = 'Looking for their PC…';
   const before = $('input[name=player]:checked');
   const list = (await call('find')) || [];
   $('#players').replaceChildren(...list.map((p, i) => {
@@ -422,19 +444,32 @@ async function look() {
     const checked = !$('#address').value && (before && list.some((q) => q.address === before.value) ? p.address === before.value : i === 0);
     const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'player', value: p.address, checked });
     const name = Object.assign(document.createElement('b'), { textContent: p.name });
-    const where = Object.assign(document.createElement('small'), { textContent: p.address.split(':')[0] });
+    const where = Object.assign(document.createElement('small'), { textContent: list.filter((q) => q.name === p.name).length > 1 ? p.address.split(':')[0] : '' });
     row.append(radio, name, where);
     return row;
   }));
-  $('#looking').textContent = list.length ? 'Not the right one?' : 'No PC found yet. Keep the code open on their PC.';
+  lookedInVain = !list.length;
+  $('#look-spin').hidden = !lookedInVain;
+  $('#looking').textContent = list.length ? 'Not the right one?' : 'Still looking. Check that Navi is open on their PC and shows six numbers, and that both PCs use the same home internet.';
+  if (lookedInVain && page === 'connection' && !state.paired) lookTimer = setTimeout(look, 5000);
+  readyToConnect();
   $('#again').disabled = false;
   looking = false;
   if (list.length && page === 'connection' && document.activeElement !== $('#address')) $('#code').focus();
 }
 
+function readyToConnect() {
+  const where = $('#address').value.trim() || $('input[name=player]:checked');
+  $('#code-step').classList.toggle('waiting', !where);
+  $('#code-wait').hidden = Boolean(where);
+  $('#code').disabled = !where;
+  $('#pair .btn.primary').disabled = !where || $('#code').value.replace(/\D/g, '').length !== 6;
+}
+
 // One real input, with its digits shown in six boxes behind it.
 function drawCode() {
   const input = $('#code');
+  readyToConnect();
   const digits = input.value.replace(/\D/g, '').slice(0, 6);
   if (input.value !== digits) input.value = digits;
   $$('.code span').forEach((box, i) => {
@@ -457,8 +492,12 @@ drawCode();
 // Typing an address and choosing a PC from the list replace each other.
 $('#address').addEventListener('input', () => {
   for (const radio of $$('input[name=player]')) radio.checked = false;
+  readyToConnect();
 });
-$('#players').addEventListener('change', () => { $('#address').value = ''; });
+$('#players').addEventListener('change', () => {
+  $('#address').value = '';
+  readyToConnect();
+});
 $('#again').addEventListener('click', look);
 
 $('#pair').addEventListener('submit', async (event) => {
@@ -474,7 +513,7 @@ $('#pair').addEventListener('submit', async (event) => {
   button.disabled = true;
   showError('');
   const { error } = await call('pair', { address, code: $('#code').value });
-  button.disabled = false;
+  readyToConnect();
   if (error) {
     showError(error);
     $('#code').focus();

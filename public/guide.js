@@ -609,8 +609,8 @@
 
   // Right-click opens the tools in a ring around the pointer.
   var ring = document.getElementById('ring');
-  [['Ping', '[data-tool=ping]'], ['Circle', '[data-tool=circle]'], ['Arrow', '[data-tool=arrow]'],
-    ['Button', '#btn-keys'], ['Notes', '#btn-notes'], ['Pen', '[data-tool=pen]']].forEach(function (item) {
+  [['Point', '[data-tool=ping]'], ['Circle', '[data-tool=circle]'], ['Arrow', '[data-tool=arrow]'],
+    ['Button', '#btn-keys'], ['Notes', '#btn-notes'], ['Draw', '[data-tool=pen]']].forEach(function (item) {
     var target = document.querySelector(item[1]);
     var b = document.createElement('button');
     b.type = 'button';

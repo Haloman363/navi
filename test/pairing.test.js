@@ -16,14 +16,14 @@ const wrong = (code) => String((Number(code) + 1) % 1000000).padStart(6, '0');
 test('the right code gives the pairing link once', async (t) => {
   const { server, address, ended } = await start(t);
   server.on('pairing', (why) => ended.push(why));
-  assert.match((await pair(address, '123456')).error, /not showing a code/);
+  assert.match((await pair(address, '123456')).error, /not showing any numbers/);
   const code = server.openPairing();
   assert.match(code, /^\d{6}$/);
   const { link, name } = await pair(address, `${code.slice(0, 3)} ${code.slice(3)}`);
   assert.equal(link, `http://${address}/#${token}`);
   assert.ok(name);
   assert.deepEqual(ended, ['paired']);
-  assert.match((await pair(address, code)).error, /not showing a code/);
+  assert.match((await pair(address, code)).error, /not showing any numbers/);
 });
 
 test('five wrong codes end pairing, and closing the window does too', async (t) => {

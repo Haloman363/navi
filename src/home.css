@@ -268,3 +268,28 @@ kbd { display: inline-block; min-width: 24px; margin-left: 4px; padding: 2px 6px
 #tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: #4b534f; }
 #tour-dots i.on { background: var(--accent); }
 .brand .version { margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+
+/* Plain words need a little more room */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+.under { margin: 12px 2px 0; }
+.under b { color: var(--ink); }
+#manual[open] summary { margin-bottom: 12px; }
+#manual .btn { margin-top: 10px; }
+#manual .hint-text { margin-top: 16px; }
+.looking { justify-content: flex-start; }
+.looking p { flex: 1; }
+.looking .btn { margin-right: 0; }
+#all-set { display: flex; align-items: center; gap: 18px; padding: 22px 20px; }
+#all-set .tick { flex: none; }
+#all-set > div { flex: 1; }
+#all-set h2 { font-size: 18px; }
+#cant { margin-top: 12px; }
+#cant p { margin-top: 6px; }
+#cant .host { color: var(--ink); }
+#tour-waiting { display: flex; align-items: center; gap: 9px; }
+#tour kbd { font-size: 14px; }
+#slow { color: #f6d58a; }
+
+#turn-off { width: 100%; min-height: 32px; margin-top: 12px; font-size: 13px; }
+#code-step.waiting > :not(#code-wait) { opacity: .45; }
+#code-wait { margin-top: 10px; }
