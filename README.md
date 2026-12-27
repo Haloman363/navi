@@ -18,7 +18,7 @@
 
 Navi is for the person on the sofa, or in the other room, helping someone newer to games. Mark what you
 mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight](https://moonlight-stream.org) and
-[Sunshine](https://github.com/LizardByte/Sunshine) and changes neither.
+[Sunshine](https://github.com/LizardByte/Sunshine), can start the stream for you, and changes neither.
 
 > [!NOTE]
 > Early preview. It has not been tested over real games on Windows, or on a Steam Deck, yet.
@@ -39,6 +39,10 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 - **Leave the player in charge.** They can ask for help or pause Navi with a shortcut. Pausing also stops
   sharing their screen.
 
+| Start the stream from Navi | Draw right over it |
+|:---:|:---:|
+| <img src="assets/app-watch.png" width="380" alt="Navi's window on the helper's PC, with a Watch and draw button."> | <img src="assets/app-draw.png" width="420" alt="A slim bar of drawing tools over a game, with the notes open."> |
+
 | Draw from your phone | Pick a button | Notes for each game |
 |:---:|:---:|:---:|
 | <img src="assets/phone-draw.png" width="240" alt="The phone page, with a circle drawn on the player's game."> | <img src="assets/phone-buttons.png" width="240" alt="A controller on the phone page. Every button can be tapped."> | <img src="assets/phone-notes.png" width="240" alt="Saved notes for a game, with a Send button on each."> |
@@ -47,23 +51,28 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 
 **On the player's PC**, the one running Sunshine:
 
-1. [Download](https://github.com/Haloman363/navi/releases) and start Navi. A QR code appears.
+1. [Download](https://github.com/Haloman363/navi/releases) and start Navi. Choose **I'm playing**. A 6-digit code and a QR
+   code appear.
 2. If the firewall asks, allow Navi on **private** networks.
 3. Set the game to **borderless** or **windowed**. Nothing can draw over exclusive fullscreen.
 
 **As the guide**, choose one:
 
 - **Phone or tablet:** scan the QR code.
-- **PC, on top of Moonlight:** start Navi with `--guide "<pairing link>"`. Run Moonlight borderless, not fullscreen.
+- **PC:** start Navi there too, and choose **I'm helping**. Pick the player's PC, type the code, and press
+  **Watch and draw**. Navi starts Moonlight and puts the drawing tools over it. Next time, it remembers the PC.
+
+Moonlight must be installed, and paired with that PC once in Moonlight itself. If you start a stream on your own, use a
+borderless window, not fullscreen.
 
 ### Online games
 
 For games with anti-cheat, use **second-screen mode**, where nothing of Navi runs on the player's PC:
 
 1. Quit Navi on the player's PC. Start it on **your** PC instead, next to Moonlight.
-2. In the pairing window, choose **use second-screen mode**.
+2. In Navi's settings, turn on **Second-screen mode for online games**.
 3. The player scans the first code with a phone or tablet and puts it beside their screen. You scan the second, or pick
-   **Draw over Moonlight on this PC** in Navi's tray menu.
+   **Draw over Moonlight** on Navi's Devices page.
 
 Navi shares only the Moonlight window. On Linux with Wayland, the system asks you which window to share.
 
@@ -82,7 +91,7 @@ before you start the game. Some games ban outside help of any kind, so check the
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> | Guide on a PC | Hide or show the drawing window |
 
 On a controller, hold **View** and press the D-pad: up for "Got it", right for "Show me again", down for "Where?", left
-for help. The game sees those presses too, so you can turn this off in Navi's tray menu. The fairy's colour, trail and
+for help. The game sees those presses too, so you can turn this off in Navi's settings. The fairy's colour, trail and
 sound are there as well.
 
 <details>
@@ -96,10 +105,11 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
 
 - **Network:** keep Navi on a trusted home network or a VPN. Traffic is not encrypted, and anyone with the pairing
   link can see and draw on the player's screen. Do not forward its port to the internet.
+- **Pairing codes** work once, for 10 minutes, and stop after five wrong tries.
 - **Anti-cheat:** Navi never injects into games, reads their memory or presses buttons. No overlay is safe in every
   game, though, so read [Online games](#online-games) first.
 - **Updates:** Navi asks GitHub for a newer version when it starts, and installs it when it closes. The player can turn
-  this off in the tray menu. The portable version does not update itself.
+  this off in Navi's settings. The portable version does not update itself.
 - **Linux:** desktops need XWayland. Steam game mode support is experimental and needs `xprop`.
 
 ## Develop
@@ -107,8 +117,8 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
 ```sh
 npm install
 npm test
-npm start                            # the player's side
-npm run guide -- "<pairing link>"    # the guide's window
+npm start                            # asks who you are, then remembers
+npm run guide -- "<pairing link>"    # straight to drawing
 npm run site                         # builds the website into _site/
 ```
 

@@ -1,6 +1,7 @@
-/* The player's page in second-screen mode. It reuses the overlay's parts, laid out as a normal page. */
+/* The player's page in second-screen mode. The hint, cards and picture are the overlay's, laid out as a
+   normal page. The page around them, its buttons and the start screen are the app's own look, ui.css. */
 html, body.second {
-  background: var(--deep);
+  background: var(--page);
   color: var(--cream);
   pointer-events: auto;
 }
@@ -32,9 +33,9 @@ html, body.second {
   flex: none;
   aspect-ratio: 16 / 9;
   width: min(100%, 1100px, 62vh * 16 / 9);
-  background: #081f19;
-  border: 2px solid var(--gold);
-  border-radius: 8px;
+  background: #0f1211;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
   overflow: hidden;
 }
 
@@ -61,10 +62,19 @@ html, body.second {
   max-width: none;
 }
 
+/* The game look, without the plain card of ui.css */
 .second .card {
   flex: 1 1 300px;
   width: auto;
   max-width: 540px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.second .card > .card-title {
+  margin: 0 0 12px;
+  font: 700 clamp(20px, 1.8vw, 34px)/1.1 var(--title);
 }
 
 .second .picture img {
@@ -74,15 +84,25 @@ html, body.second {
 
 .second .toast {
   position: fixed;
-  top: max(12px, env(safe-area-inset-top));
+  top: max(16px, env(safe-area-inset-top));
   bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #262b29;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .42);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .idle {
   align-self: center;
   margin: 0;
-  font: 700 26px/1.3 var(--title);
-  color: #bccdaf;
+  color: var(--muted);
+  font-size: 17px;
   text-align: center;
 }
 
@@ -90,34 +110,64 @@ html, body.second {
   display: none;
 }
 
+/* Two rows on a phone: the answers used most are on top */
 .second footer {
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
-  padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+  padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+  background: var(--side);
 }
 
-.second button {
-  flex: 1 1 28%;
-  min-height: 60px;
-  border: 2px solid var(--gold);
+.second footer .btn {
+  grid-column: span 2;
+  min-height: 56px;
+  padding: 0 6px;
   border-radius: 12px;
-  background: var(--forest);
-  color: var(--cream);
-  font: 800 19px/1.1 var(--body);
-  cursor: pointer;
+  font-size: 16px;
+  line-height: 1.15;
 }
 
-.second button:is(:active, [aria-pressed="true"]),
-.second #begin {
-  background: var(--gold);
-  color: var(--deep);
+.second footer .btn:nth-child(-n + 2) {
+  grid-column: span 3;
 }
 
-.second button:focus-visible {
-  outline: 3px solid var(--light);
-  outline-offset: 2px;
+.second footer .btn:active {
+  background: #4a524e;
+}
+
+.second footer .btn.primary:active {
+  background: var(--accent-hover);
+}
+
+.second #pause[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (min-width: 600px) {
+  .second footer {
+    grid-template-columns: repeat(5, minmax(0, 170px));
+    justify-content: center;
+  }
+
+  .second footer .btn:nth-child(n) {
+    grid-column: auto;
+  }
+}
+
+@media (max-height: 480px) {
+  .second footer {
+    padding-top: 8px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .second footer .btn {
+    min-height: 48px;
+  }
 }
 
 .start {
@@ -128,25 +178,31 @@ html, body.second {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   padding: 24px;
-  background: var(--deep);
+  background: var(--page);
   text-align: center;
-  font-size: 19px;
 }
 
 .start h1 {
-  margin: 0;
-  font: 700 38px/1.1 var(--title);
-  color: var(--gold);
+  margin: 8px 0 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -.015em;
+  line-height: 1.2;
 }
 
 .start p {
-  margin: 0 0 12px;
-  max-width: 26em;
+  margin: 0 0 20px;
+  max-width: 24em;
+  color: var(--muted);
+  font-size: 16px;
+  text-wrap: balance;
 }
 
 .second #begin {
-  flex: none;
-  padding: 0 56px;
+  min-height: 52px;
+  padding: 0 44px;
+  border-radius: 12px;
+  font-size: 16px;
 }

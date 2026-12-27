@@ -11,6 +11,7 @@ const {
   desktopCapturer,
   dialog,
   globalShortcut,
+  ipcMain,
   Menu,
   screen,
   shell,
@@ -21,33 +22,69 @@ const { createServer, CHOICES } = require('./server');
 const { addToJournal } = require('./journal');
 const { checkAntiCheat } = require('./anticheat');
 const { createCapture } = require('./capture');
+const { findPlayers, lanAddresses, pair } = require('./find');
+const { cleanEnv, findMoonlight, listApps, startStream } = require('./moonlight');
 
 const guideFlagIdx = process.argv.indexOf('--guide');
-const isGuideMode = guideFlagIdx !== -1;
+
+const dataFile = (name) => path.join(app.getPath('userData'), name);
+
+function readJson(name) {
+  try {
+    const value = JSON.parse(fs.readFileSync(dataFile(name), 'utf8'));
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeJson(name, value) {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(dataFile(name), JSON.stringify(value), { encoding: 'utf8', mode: 0o600 });
+  } catch (err) {
+    console.warn(`Could not save ${name}:`, err.message);
+  }
+}
 
 // Second-screen mode: Navi runs on the helper's PC, and the player looks at a phone or tablet.
 // Nothing of Navi runs on the player's PC.
-function readSecond() {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8')).second === true;
-  } catch {
-    return false;
+const isSecond = guideFlagIdx === -1 && readJson('settings.json').second === true;
+
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher'); // spoken hints
+
+// The overlay, and the drawing window over Moonlight, can only stay on top under X11 or XWayland. Electron chooses
+// before this file runs, so appendSwitch comes too late: windows would never be drawn. Hence a second start.
+const wrongDisplay =
+  process.platform === 'linux' &&
+  !isSecond &&
+  Boolean(process.env.DISPLAY) &&
+  (Boolean(process.env.WAYLAND_DISPLAY) || process.env.XDG_SESSION_TYPE === 'wayland') &&
+  !process.argv.some((arg) => arg.startsWith('--ozone-platform='));
+
+// How to start this same program again.
+function self() {
+  const file = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+  return { file, args: app.isPackaged ? [] : [app.getAppPath()] };
+}
+
+// app.relaunch() leaves an AppImage hanging while it mounts itself, so Linux starts the new copy directly.
+function startAgain(args) {
+  const { file } = self();
+  if (process.platform === 'linux') spawn(file, args, { detached: true, stdio: 'inherit' }).unref();
+  else app.relaunch({ execPath: file, args });
+}
+
+function restart() {
+  if (process.platform === 'linux') {
+    app.once('quit', () => {
+      app.releaseSingleInstanceLock();
+      startAgain(self().args);
+    });
+  } else {
+    startAgain(self().args);
   }
-}
-const isSecond = !isGuideMode && readSecond();
-
-if (!isGuideMode && process.platform === 'linux') {
-  if (!isSecond) app.commandLine.appendSwitch('ozone-platform', 'x11'); // the overlay needs it
-  app.commandLine.appendSwitch('enable-speech-dispatcher'); // spoken hints
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  app.quit();
 }
 
 function parsePairingLink(raw) {
@@ -69,21 +106,6 @@ function parsePairingLink(raw) {
     token: token.toLowerCase(),
     link: `${u.origin}/#${token.toLowerCase()}`,
   };
-}
-
-function getLanIpv4Addresses() {
-  const ifaces = os.networkInterfaces();
-  const addrs = [];
-  for (const name of Object.keys(ifaces)) {
-    const list = ifaces[name];
-    if (!Array.isArray(list)) continue;
-    for (const info of list) {
-      if (info && info.family === 'IPv4' && !info.internal && info.address) {
-        addrs.push(info.address);
-      }
-    }
-  }
-  return addrs;
 }
 
 function isGamescope() {
@@ -175,69 +197,228 @@ function checkForUpdates(onReady) {
   autoUpdater.checkForUpdates().catch(() => {}); // reported by 'error'
 }
 
-function runGuideMode() {
-  const guideConfigPath = path.join(app.getPath('userData'), 'guide.json');
-  const cliArg = process.argv[guideFlagIdx + 1];
-  const rawArg = cliArg && !cliArg.startsWith('--') ? cliArg : null;
+// Navi's own window, the same for the player and the helper.
+let lastPlace = null; // so it stays where it was when the role changes
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 880,
+    height: 620,
+    ...lastPlace,
+    minWidth: 720,
+    minHeight: 520,
+    autoHideMenuBar: true,
+    backgroundColor: '#161918',
+    title: 'Navi',
+    icon: path.join(__dirname, '..', 'public', 'tray.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'home-preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  win.loadFile(path.join(__dirname, 'home.html'));
+  return win;
+}
 
+// Lets that window, and no other, run these actions.
+function handleActions(getWindow, actions) {
+  ipcMain.handle('home', (event, action, arg) => {
+    const win = getWindow();
+    if (!win || event.sender !== win.webContents || !Object.hasOwn(actions, action)) return undefined;
+    return actions[action](arg);
+  });
+}
+
+// The first question, and everything on the helper's PC.
+function runHome() {
+  const cliArg = guideFlagIdx === -1 ? undefined : process.argv[guideFlagIdx + 1];
+  const rawLink = cliArg && !cliArg.startsWith('--') ? cliArg : null;
+
+  // With --guide, Navi may be running already, as the player's side or in second-screen mode.
+  if (guideFlagIdx === -1 && !app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
+  }
+
+  let role = guideFlagIdx === -1 ? readJson('role.json').role : 'helper';
+  let saved = readJson('guide.json'); // { link, name, app, size, rate, moonlight }
+  let error = '';
+  let homeWin = null;
   let guideWin = null;
-  let promptWin = null;
+  let becomingPlayer = false;
+  let tray = null;
+  let stream = null; // the Moonlight that Navi started
+  let streamAgain = false;
+  let stopped = false; // on purpose
+  let watching = ''; // 'starting' or 'on'
 
-  function loadSavedLink() {
-    try {
-      const data = JSON.parse(fs.readFileSync(guideConfigPath, 'utf8'));
-      return parsePairingLink(data && data.link);
-    } catch {
-      return null;
-    }
+  const isPaired = () => Boolean(parsePairingLink(saved.link));
+  let page = isPaired() ? 'watch' : 'connection';
+  let update = null; // { version, install }
+
+  function state() {
+    if (role !== 'helper') return { view: 'choose' };
+    const parsed = parsePairingLink(saved.link);
+    return {
+      view: 'app',
+      role,
+      page,
+      error,
+      watching,
+      paired: Boolean(parsed),
+      name: String(saved.name || 'the player'),
+      address: parsed ? new URL(parsed.link).hostname : '',
+      app: saved.app,
+      size: saved.size || '',
+      rate: saved.rate || '',
+      settings: { updates: readJson('settings.json').updates !== false },
+      version: app.getVersion(),
+      update: update && update.version,
+    };
   }
 
-  function saveLink(link) {
+  function sendState() {
+    if (homeWin) homeWin.webContents.send('state', state());
+    updateTray();
+  }
+
+  // The way back to the tools when they are hidden and the shortcut does not reach Navi.
+  function updateTray() {
+    if (role !== 'helper' || rawLink) return;
     try {
-      fs.mkdirSync(path.dirname(guideConfigPath), { recursive: true });
-      fs.writeFileSync(guideConfigPath, JSON.stringify({ link }), 'utf8');
+      if (!tray) {
+        tray = new Tray(path.join(__dirname, '..', 'public', 'tray.png'));
+        tray.setToolTip('Navi');
+        tray.on('click', () => showAgain());
+      }
+      tray.setContextMenu(Menu.buildFromTemplate([
+        { label: 'Show the drawing tools', enabled: Boolean(guideWin), click: () => showAgain() },
+        { label: 'Hide the drawing tools', enabled: Boolean(guideWin), click: () => guideWin && guideWin.hide() },
+        { label: 'Stop the stream', enabled: Boolean(stream), click: () => actions.stop() },
+        { type: 'separator' },
+        {
+          label: 'Open Navi',
+          click: () => {
+            if (guideWin && guideWin.isFullScreen()) guideWin.hide(); // or it would lie on top and take the clicks
+            showHome();
+          },
+        },
+        { label: 'Quit', click: () => app.quit() },
+      ]));
     } catch (err) {
-      console.warn('Could not save guide.json:', err.message);
+      console.warn('Tray unavailable:', err.message);
     }
   }
 
-  function openGuideWindow(parsed) {
-    if (guideWin && !guideWin.isDestroyed()) {
-      guideWin.close();
+  function save(change) {
+    saved = { ...saved, ...change };
+    // The link of this PC's own second-screen mode is not the one to come back to.
+    if (!/^http:\/\/127\.0\.0\.1:/.test(saved.link || '')) writeJson('guide.json', saved);
+  }
+
+  function showHome(message = '') {
+    if (becomingPlayer) return;
+    error = message;
+    if (message) page = isPaired() ? 'watch' : 'connection';
+    updateTray();
+    if (homeWin && !homeWin.isDestroyed()) {
+      sendState();
+      homeWin.show();
+      homeWin.focus();
+      return;
     }
-    guideWin = new BrowserWindow({
-      transparent: true,
-      frame: false,
-      fullscreen: true,
-      alwaysOnTop: true,
-      focusable: true,
-      hasShadow: false,
+    homeWin = createWindow();
+    homeWin.on('closed', () => {
+      homeWin = null;
+    });
+  }
+
+  function pairWith(link, name) {
+    save({ link, name, app: undefined });
+    page = 'watch';
+    showHome();
+  }
+
+  // size: the stream's, when Navi started it
+  function openGuide(over, size) {
+    const parsed = parsePairingLink(saved.link);
+    if (!parsed) return;
+    globalShortcut.unregisterAll();
+    const old = guideWin;
+    guideWin = null;
+    if (old) old.destroy();
+    const place = homeWin ? screen.getDisplayMatching(homeWin.getBounds()).bounds : screen.getPrimaryDisplay().bounds;
+    const win = new BrowserWindow({
+      ...(over
+        ? { ...place, transparent: true, frame: false, fullscreen: true, alwaysOnTop: true, hasShadow: false }
+        : { width: 1200, height: 800, autoHideMenuBar: true, backgroundColor: '#161918' }),
+      title: 'Navi',
+      icon: path.join(__dirname, '..', 'public', 'tray.png'),
       webPreferences: {
+        ...(over
+          ? {
+              preload: path.join(__dirname, 'guide-preload.js'),
+              additionalArguments: [
+                ...(size ? ['--navi-streaming'] : []),
+                ...(screen.getAllDisplays().length > 1 ? ['--navi-monitors'] : []),
+              ],
+            }
+          : {}),
         contextIsolation: true,
         sandbox: true,
         nodeIntegration: false,
       },
     });
-    guideWin.setAlwaysOnTop(true, 'screen-saver');
-    blockExternalNavigation(guideWin, parsed.origin);
-    // Without this, a failed load leaves an invisible window over the whole desktop.
-    guideWin.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
-      if (!isMainFrame || code === -3) return; // -3: superseded by another navigation
-      const dead = guideWin;
-      openPromptWindow(`Could not reach ${parsed.origin}. Is Navi running on the player's PC?`);
-      if (dead) dead.close();
-    });
-    guideWin.loadURL(`${parsed.origin}/?over=1#${parsed.token}`).catch(() => {});
-    guideWin.on('closed', () => {
+    guideWin = win;
+    if (over) win.setAlwaysOnTop(true, 'screen-saver');
+    updateTray();
+    blockExternalNavigation(win, parsed.origin);
+    let failed = '';
+    win.on('closed', () => {
+      if (guideWin !== win) return;
       guideWin = null;
+      globalShortcut.unregisterAll();
+      if (stream) {
+        // onEnd brings the launcher back
+        if (failed) error = failed;
+        stream.stop();
+        return;
+      }
+      if (rawLink && !failed) app.quit(); // opened just to draw
+      else showHome(failed);
     });
+    // Without this, a failed load leaves an invisible window over the whole desktop.
+    win.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return; // -3: superseded by another navigation
+      failed = 'Could not reach their PC. Is Navi running there? If its address changed, pair again.';
+      win.destroy();
+    });
+    const query = over ? `?over=1${size ? `&stream=${size.w}x${size.h}` : ''}` : '';
+    win.loadURL(`${parsed.origin}/${query}#${parsed.token}`).catch(() => {});
+    if (homeWin) homeWin.hide();
+    if (!over) return;
 
-    globalShortcut.unregisterAll();
+    // An active fullscreen window outranks "always on top", and Moonlight takes the focus as it opens.
+    // So the tools ask for it, now and until the stream has settled.
+    let asks = 0;
+    const claim = setInterval(() => {
+      asks += 1;
+      if (win.isDestroyed() || asks > 8) {
+        clearInterval(claim);
+      } else if (win.isVisible() && !win.isFocused()) {
+        win.moveTop();
+        win.focus();
+      }
+    }, 400);
+
     try {
       const ok = globalShortcut.register('CommandOrControl+Alt+D', () => {
-        if (!guideWin || guideWin.isDestroyed()) return;
-        if (guideWin.isVisible()) guideWin.hide();
-        else guideWin.show();
+        if (win.isDestroyed()) return;
+        if (win.isVisible()) win.hide();
+        else win.show();
       });
       if (!ok) console.warn('Could not register global shortcut Ctrl+Alt+D');
     } catch (err) {
@@ -245,122 +426,229 @@ function runGuideMode() {
     }
   }
 
-  function renderPromptHtml(errorMessage) {
-    const errHtml = errorMessage
-      ? `<p class="err">${escapeHtml(errorMessage)}</p>`
-      : '';
-    return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Navi Guide</title>
-<style>
-  body { font-family: 'Alegreya Sans', 'Trebuchet MS', system-ui, sans-serif; margin: 0; padding: 20px; background: #123a2c; color: #fdf6d8; }
-  h1 { font-size: 16px; margin: 0 0 8px; }
-  p { font-size: 13px; color: #c9d6b8; margin: 0 0 12px; }
-  p.err { color: #ff8a8a; }
-  input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid #e9c75a; background: #081f19; color: #fdf6d8; font-size: 13px; }
-  button { margin-top: 10px; padding: 8px 14px; border: 0; border-radius: 6px; background: #e9c75a; color: #0b2a22; font-size: 13px; cursor: pointer; }
-</style>
-</head>
-<body>
-  <h1>Connect to Navi</h1>
-  <p>Enter the pairing link shown on the player's PC.</p>
-  ${errHtml}
-  <form method="GET" action="http://pair.invalid/">
-    <input name="link" type="text" placeholder="http://host:47800/#token" autofocus required>
-    <button type="submit">Open Guide</button>
-  </form>
-</body>
-</html>`;
-  }
-
-  function openPromptWindow(errorMessage) {
-    if (promptWin && !promptWin.isDestroyed()) {
-      promptWin.focus();
-      return;
-    }
-
-    promptWin = new BrowserWindow({
-      width: 420,
-      height: 220,
-      resizable: false,
-      minimizable: false,
-      maximizable: false,
-      autoHideMenuBar: true,
-      title: 'Navi Guide',
-      webPreferences: {
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false,
+  async function watch() {
+    const parsed = parsePairingLink(saved.link);
+    if (!parsed || stream) return {};
+    const command = await findMoonlight(saved.moonlight);
+    if (!command) return { error: 'Moonlight was not found on this PC.' };
+    if (stream) return {};
+    const name = saved.app || 'Desktop';
+    error = '';
+    stopped = false;
+    watching = 'starting';
+    const mine = startStream(command, new URL(parsed.link).hostname, name, saved, {
+      onReady(size) {
+        watching = 'on';
+        openGuide(true, size);
+        sendState();
+      },
+      onEnd(why) {
+        if (stream !== mine) return;
+        const started = watching === 'on';
+        stream = null;
+        watching = '';
+        const old = guideWin;
+        guideWin = null;
+        if (old) old.destroy();
+        if (becomingPlayer) return;
+        globalShortcut.unregisterAll();
+        if (streamAgain) {
+          streamAgain = false;
+          watch().then((result) => result.error && showHome(result.error));
+          return;
+        }
+        showHome(error || (started || stopped ? '' : why || 'Moonlight closed before the stream started.'));
       },
     });
-    promptWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    promptWin.webContents.on('will-navigate', (event, navUrl) => {
-      event.preventDefault();
-      let submitted = null;
-      try {
-        const u = new URL(navUrl);
-        if (u.host === 'pair.invalid') {
-          submitted = u.searchParams.get('link');
-        }
-      } catch {
-        return;
-      }
-      const parsed = parsePairingLink(submitted);
-      if (!parsed) {
-        promptWin.loadURL(
-          `data:text/html;charset=utf-8,${encodeURIComponent(
-            renderPromptHtml('Invalid link. Expected http://host:port/#<32 hex>.')
-          )}`
-        );
-        return;
-      }
-      saveLink(parsed.link);
-      const old = promptWin;
-      promptWin = null;
-      old.close();
-      openGuideWindow(parsed);
-    });
-    promptWin.on('closed', () => {
-      promptWin = null;
-    });
-    promptWin.loadURL(
-      `data:text/html;charset=utf-8,${encodeURIComponent(renderPromptHtml(errorMessage))}`
-    );
+    stream = mine;
+    sendState();
+    return {};
   }
 
+  // From the buttons on the drawing page
+  const tools = {
+    hide: () => guideWin.hide(),
+    stop: () => actions.stop(),
+    restart() {
+      if (!stream) return;
+      streamAgain = true;
+      stream.stop();
+    },
+    monitor() {
+      const all = screen.getAllDisplays();
+      const now = screen.getDisplayMatching(guideWin.getBounds()).id;
+      const next = all[(all.findIndex((d) => d.id === now) + 1) % all.length];
+      guideWin.setFullScreen(false);
+      guideWin.setBounds(next.bounds);
+      guideWin.setFullScreen(true);
+    },
+  };
+
+  const STOP_FIRST = 'Stop the stream first.';
+  const actions = {
+    async apps() {
+      const parsed = parsePairingLink(saved.link);
+      const command = await findMoonlight(saved.moonlight);
+      if (!command) return { missing: true };
+      return parsed ? listApps(command, new URL(parsed.link).hostname) : {};
+    },
+    watch({ app: name, size, rate }) {
+      if (typeof name !== 'string' || !name || name.startsWith('-') || name.length > 200) return { error: 'Choose what to watch.' };
+      if (name !== 'Desktop' && name !== saved.app) {
+        const choice = dialog.showMessageBoxSync(homeWin, {
+          title: 'Navi',
+          message: `Start ${name} on their PC?`,
+          detail: 'If they are already playing something, choose Desktop instead: it shows whatever is on their screen.',
+          buttons: ['Start', 'Cancel'],
+          cancelId: 1,
+        });
+        if (choice !== 0) return {};
+      }
+      save({ app: name, size: String(size || ''), rate: String(rate || '') });
+      return watch();
+    },
+    stop() {
+      stopped = true;
+      if (stream) stream.stop();
+    },
+    async moonlight() {
+      const command = await findMoonlight(saved.moonlight);
+      if (!command) return { error: 'Moonlight was not found on this PC.' };
+      const child = spawn(command[0], command.slice(1), { detached: true, stdio: 'ignore', env: cleanEnv() });
+      child.on('error', (err) => showHome(err.message));
+      child.unref();
+      return {};
+    },
+    // Where Moonlight is, in words
+    async where() {
+      const command = await findMoonlight(saved.moonlight);
+      return { path: command && (command.length > 1 ? 'Installed with Flatpak' : command[0]) };
+    },
+    install: () => shell.openExternal('https://moonlight-stream.org'),
+    async locate() {
+      const { filePaths } = await dialog.showOpenDialog(homeWin, { title: 'Where is Moonlight?', properties: ['openFile'] });
+      if (filePaths[0]) save({ moonlight: filePaths[0] });
+      return { changed: Boolean(filePaths[0]) };
+    },
+    state,
+    go(to) {
+      if (!['watch', 'connection', 'settings'].includes(to)) return;
+      page = to;
+      error = '';
+      sendState();
+    },
+    set({ name, value }) {
+      if (name === 'updates' && typeof value === 'boolean') writeJson('settings.json', { ...readJson('settings.json'), updates: value });
+      sendState();
+    },
+    update: () => update && update.install(),
+    show: () => showAgain(),
+    find: () => findPlayers(),
+    async pair({ address, code }) {
+      if (stream) return { error: STOP_FIRST };
+      const result = await pair(address, code);
+      if (result.link) pairWith(result.link, result.name);
+      return { error: result.error };
+    },
+    paste() {
+      if (stream) return { error: STOP_FIRST };
+      const parsed = parsePairingLink(clipboard.readText());
+      if (!parsed) return { error: 'There is no pairing link on the clipboard. It looks like http://192.168.1.20:47800/#…' };
+      pairWith(parsed.link, new URL(parsed.link).hostname);
+      return {};
+    },
+    draw: () => openGuide(true),
+    window: () => openGuide(false),
+    forget() {
+      if (stream) return { error: STOP_FIRST };
+      const old = guideWin;
+      guideWin = null;
+      if (old) old.destroy();
+      saved = { moonlight: saved.moonlight, size: saved.size, rate: saved.rate };
+      page = 'connection';
+      showHome();
+      return {};
+    },
+    second() {
+      const choice = dialog.showMessageBoxSync(homeWin, {
+        title: 'Navi',
+        message: 'Switch to second-screen mode?',
+        detail: 'Navi then runs only on this PC. Quit it on theirs. Hints appear on a phone or tablet beside the player, not on their screen.',
+        buttons: ['Switch', 'Cancel'],
+        cancelId: 1,
+      });
+      if (choice !== 0) return;
+      writeJson('settings.json', { ...readJson('settings.json'), second: true });
+      writeJson('role.json', { role, open: true });
+      restart();
+    },
+    role(next) {
+      if (next !== 'player' && next !== 'helper') return;
+      role = next;
+      writeJson('role.json', { role });
+      if (role === 'helper') {
+        showHome();
+      } else if (guideFlagIdx !== -1) {
+        restart();
+      } else {
+        becomingPlayer = true;
+        ipcMain.removeHandler('home');
+        if (tray) tray.destroy();
+        if (stream) stream.stop();
+        const old = guideWin;
+        guideWin = null;
+        if (old) old.destroy();
+        globalShortcut.unregisterAll();
+        lastPlace = homeWin.getBounds();
+        homeWin.destroy();
+        app.removeListener('window-all-closed', quit);
+        app.removeListener('second-instance', showAgain);
+        runHostMode(true);
+      }
+    },
+  };
+
+  const quit = () => {
+    if (!becomingPlayer) app.quit();
+  };
+  const showAgain = () => {
+    if (guideWin && !guideWin.isDestroyed()) guideWin.show();
+    else showHome();
+  };
+
+  app.on('window-all-closed', quit);
+  app.on('second-instance', showAgain);
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();
-  });
-
-  app.on('window-all-closed', () => {
-    app.quit();
+    if (stream) stream.stop();
   });
 
   app.whenReady().then(() => {
-    checkForUpdates(() => {});
-    if (rawArg !== null) {
-      const parsed = parsePairingLink(rawArg);
-      if (!parsed) {
-        openPromptWindow('Invalid pairing link. Expected http://host:port/#<32 hex>.');
-        return;
-      }
-      saveLink(parsed.link);
-      openGuideWindow(parsed);
+    ipcMain.on('tools', (event, action) => {
+      if (guideWin && event.sender === guideWin.webContents && Object.hasOwn(tools, action)) tools[action]();
+    });
+    if (role === 'helper' && readJson('settings.json').updates !== false) {
+      checkForUpdates((version, install) => {
+        update = { version, install };
+        sendState();
+      });
+    }
+    handleActions(() => homeWin, actions);
+    if (rawLink === null) {
+      showHome();
       return;
     }
-
-    const saved = loadSavedLink();
-    if (saved) {
-      openGuideWindow(saved);
-    } else {
-      openPromptWindow();
+    const parsed = parsePairingLink(rawLink);
+    if (!parsed) {
+      showHome('That pairing link is not right. It looks like http://192.168.1.20:47800/#…');
+      return;
     }
+    pairWith(parsed.link, new URL(parsed.link).hostname);
+    openGuide(true);
   });
 }
 
-function runHostMode() {
+function runHostMode(firstTime) {
   const gotLock = app.requestSingleInstanceLock();
   if (!gotLock) {
     app.quit();
@@ -369,7 +657,9 @@ function runHostMode() {
 
   let server = null;
   let overlay = null;
-  let pairWin = null;
+  let homeWin = null;
+  let page = 'helpers';
+  let pairing = { code: '', status: '' }; // status: how the last code ended, if it did
   let tray = null;
   let shuttingDown = false;
   let update = null; // { version, install }
@@ -377,18 +667,17 @@ function runHostMode() {
 
   let capture = null; // second-screen mode only
 
-  // How to start this same program again.
-  function self() {
-    const file = process.env.APPIMAGE || process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
-    return { file, args: app.isPackaged ? [] : [app.getAppPath()] };
-  }
-
   function switchMode() {
     if (!server) return;
     server.setSettings({ second: !isSecond });
-    const { file, args } = self();
-    app.relaunch({ execPath: file, args });
-    app.quit();
+    writeJson('role.json', { ...readJson('role.json'), open: true }); // show the window after the restart
+    restart();
+  }
+
+  function becomeHelper() {
+    writeJson('role.json', { role: 'helper' });
+    if (isSecond) server.setSettings({ second: false });
+    restart();
   }
 
   function drawOverMoonlight() {
@@ -463,8 +752,15 @@ function runHostMode() {
     const paused = server.paused;
     const menu = Menu.buildFromTemplate([
       {
+        label: 'Open Navi',
+        click: () => showHome(),
+      },
+      {
         label: 'Pair a device',
-        click: () => openPairWindow(),
+        click: () => {
+          if (pairing.status) newCode();
+          showHome('helpers');
+        },
       },
       {
         label: paused ? 'Resume' : 'Pause',
@@ -498,7 +794,8 @@ function runHostMode() {
       },
       toggle('Read hints aloud', 'voice'),
       ...(isSecond ? [] : [toggle('Reply with the controller (View + D-pad)', 'pad'), toggle('Safe mode when anti-cheat runs', 'safe')]),
-      { label: 'Second-screen mode (run Navi on the helper\'s PC)', type: 'checkbox', checked: isSecond, click: switchMode },
+      { label: 'Second-screen mode (run Navi on the helper\'s PC)', type: 'checkbox', checked: isSecond, click: () => switchMode() },
+      { label: 'I\'m the helper: draw on another PC', click: becomeHelper },
       toggle('Update automatically', 'updates'),
       ...(update ? [{ label: `Restart to update to ${update.version}`, click: update.install }] : []),
       { type: 'separator' },
@@ -511,99 +808,107 @@ function runHostMode() {
     tray.setToolTip(safeName ? `Navi (Safe mode: ${safeName})` : paused ? 'Navi (Paused)' : 'Navi');
   }
 
-  async function openPairWindow() {
+  function state() {
+    if (!server) return null;
+    const hosts = lanAddresses();
+    return {
+      view: 'app',
+      role: 'player',
+      second: isSecond,
+      page,
+      pairing,
+      hosts: hosts.length ? hosts : ['127.0.0.1'],
+      offline: !hosts.length,
+      paused: server.paused,
+      blocked: safeName,
+      guides: server.guides,
+      settings: server.settings,
+      version: app.getVersion(),
+      update: update && update.version,
+    };
+  }
+
+  function sendState() {
+    if (homeWin && server) homeWin.webContents.send('state', state());
+  }
+
+  function newCode() {
+    pairing = { code: isSecond ? '' : server.openPairing(), status: '' };
+  }
+
+  // A code works only while it is on show.
+  function goTo(to) {
+    if (to === 'helpers' && (page !== to || !homeWin)) newCode();
+    if (to !== 'helpers') server.closePairing();
+    page = to;
+  }
+
+  function showHome(to) {
     if (!server) return;
-    if (pairWin && !pairWin.isDestroyed()) {
-      pairWin.show();
-      pairWin.focus();
+    if (to || !homeWin) goTo(to || 'helpers');
+    if (homeWin) {
+      sendState();
+      homeWin.show();
+      homeWin.focus();
       return;
     }
-
-    const lanAddrs = getLanIpv4Addresses();
-    const hosts = lanAddrs.length ? lanAddrs : ['127.0.0.1'];
-    const pages = isSecond ? [['For the player\'s phone or tablet', 'player'], ['For you and other helpers', '']] : [['', '']];
-    const links = pages.flatMap(([, page]) => hosts.map((ip) => `http://${ip}:${server.port}/${page}#${server.token}`));
-    const items = [];
-    for (let i = 0; i < links.length; i += 1) {
-      const qr = await QRCode.toDataURL(links[i], { width: 200, margin: 2 });
-      items.push(
-        `${pages[i / hosts.length] && pages[i / hosts.length][0] ? `<h2>${escapeHtml(pages[i / hosts.length][0])}</h2>` : ''}<div class="card">
-          <img src="${qr}" width="200" height="200" alt="Pairing QR code">
-          <div class="row">
-            <input type="text" readonly value="${escapeHtml(links[i])}">
-            <a class="btn" href="http://copy.invalid/?i=${i}">Copy</a>
-          </div>
-        </div>`
-      );
-    }
-
-    const note = lanAddrs.length
-      ? 'Open or scan a link on the guide device.'
-      : 'No LAN IPv4 address found; showing localhost link.';
-
-    const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Pair a device</title>
-<style>
-  body { font-family: 'Alegreya Sans', 'Trebuchet MS', system-ui, sans-serif; margin: 0; padding: 18px; background: #123a2c; color: #fdf6d8; }
-  h1 { font-size: 16px; margin: 0 0 6px; }
-  h2 { font-size: 15px; margin: 0 0 8px; color: #e9c75a; }
-  .mode a { color: #7fe0ff; }
-  p { font-size: 13px; color: #c9d6b8; margin: 0 0 14px; }
-  .card { background: #0b2a22; border-radius: 10px; padding: 14px; margin-bottom: 12px; text-align: center; }
-  img { background: #fff; border-radius: 6px; display: block; margin: 0 auto 10px; }
-  .row { display: flex; gap: 6px; }
-  input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; border: 1px solid #e9c75a; background: #081f19; color: #fdf6d8; font-size: 12px; font-family: monospace; }
-  .btn { padding: 6px 12px; border-radius: 6px; background: #e9c75a; color: #0b2a22; text-decoration: none; font-size: 12px; line-height: 1.5; }
-</style>
-</head>
-<body>
-  <h1>Pair a device</h1>
-  <p>${escapeHtml(note)}</p>
-  ${items.join('\n')}
-  <p class="mode">${isSecond
-    ? 'Second-screen mode is on: run this on the helper\'s PC, next to Moonlight. <a href="http://copy.invalid/?mode=1">Go back to the overlay</a>'
-    : 'Playing online with anti-cheat? Run Navi on the helper\'s PC instead, and <a href="http://copy.invalid/?mode=1">use second-screen mode</a>.'}</p>
-</body>
-</html>`;
-
-    pairWin = new BrowserWindow({
-      width: 440,
-      height: Math.min(720, 200 + links.length * 290),
-      autoHideMenuBar: true,
-      title: 'Pair a device',
-      webPreferences: {
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false,
-      },
+    homeWin = createWindow();
+    homeWin.on('closed', () => {
+      if (server) server.closePairing();
+      homeWin = null;
     });
-    pairWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    pairWin.webContents.on('will-navigate', (event, navUrl) => {
-      event.preventDefault();
-      try {
-        const u = new URL(navUrl);
-        if (u.host === 'copy.invalid') {
-          if (u.searchParams.has('mode')) {
-            switchMode();
-            return;
-          }
-          const idx = Number(u.searchParams.get('i'));
-          if (Number.isInteger(idx) && idx >= 0 && idx < links.length) {
-            clipboard.writeText(links[idx]);
-          }
-        }
-      } catch {
-        // Ignore invalid navigation.
-      }
-    });
-    pairWin.on('closed', () => {
-      pairWin = null;
-    });
-    pairWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
   }
+
+  // The link in a QR code or on the clipboard. Its token opens this PC, so the window itself never gets it as text.
+  function linkTo({ to, host }) {
+    if (!server || !['', 'player'].includes(to) || !state().hosts.includes(host)) return null;
+    return `http://${host}:${server.port}/${to}#${server.token}`;
+  }
+
+  const actions = {
+    state,
+    go(to) {
+      if (!server || !['helpers', 'fairy', 'settings'].includes(to)) return;
+      goTo(to);
+      sendState();
+    },
+    code() {
+      if (!server || page !== 'helpers') return;
+      newCode();
+      sendState();
+    },
+    qr(arg) {
+      const link = linkTo(arg);
+      return link && QRCode.toDataURL(link, { width: 408, margin: 2 });
+    },
+    copy(arg) {
+      const link = linkTo(arg);
+      if (link) clipboard.writeText(link);
+    },
+    pause: (on) => server && server.setPaused(on === true),
+    set({ name, value }) {
+      if (server && name !== 'second' && Object.hasOwn(CHOICES, name)) server.setSettings({ [name]: value });
+      sendState();
+    },
+    journal: () => openJournal(),
+    draw: () => isSecond && drawOverMoonlight(),
+    choose: () => capture && capture.choose(),
+    update: () => update && update.install(),
+    second() {
+      if (!isSecond) {
+        const choice = dialog.showMessageBoxSync(homeWin, {
+          title: 'Navi',
+          message: 'Switch to second-screen mode?',
+          detail: 'Do this on the helper\'s PC only. Navi then runs next to Moonlight here, and hints appear on a phone or tablet beside the player.',
+          buttons: ['Switch', 'Cancel'],
+          cancelId: 1,
+        });
+        if (choice !== 0) return;
+      }
+      switchMode();
+    },
+    role: (next) => next === 'helper' && becomeHelper(),
+  };
 
   function createOverlay() {
     const bounds = screen.getPrimaryDisplay().bounds;
@@ -688,12 +993,10 @@ function runHostMode() {
     }
   }
 
-  app.on('second-instance', () => {
-    openPairWindow();
-  });
+  app.on('second-instance', () => showHome());
 
   app.on('window-all-closed', () => {
-    // Keep running in the tray / background when the pair window closes.
+    // Keep running in the tray / background when the window closes.
   });
 
   app.on('before-quit', (event) => {
@@ -713,6 +1016,8 @@ function runHostMode() {
   app.whenReady().then(async () => {
     const userData = app.getPath('userData');
     const isFirstLaunch = !fs.existsSync(path.join(userData, 'token'));
+    const { open: wantsWindow, ...kept } = readJson('role.json');
+    if (wantsWindow) writeJson('role.json', kept);
 
     try {
       server = await createServer({
@@ -731,6 +1036,13 @@ function runHostMode() {
       app.quit();
       return;
     }
+
+    handleActions(() => homeWin, actions);
+    server.on('pairing', (status) => {
+      pairing = { code: '', status };
+      sendState();
+    });
+    server.on('state', sendState);
 
     if (isSecond) {
       capture = createCapture((size) => server && server.setScreen(size));
@@ -752,28 +1064,28 @@ function runHostMode() {
       checkForUpdates((version, install) => {
         update = { version, install };
         updateTrayMenu();
+        sendState();
       });
     }
 
     try {
       tray = new Tray(path.join(__dirname, '..', 'public', 'tray.png'));
-      tray.on('click', () => openPairWindow());
+      tray.on('click', () => showHome());
       updateTrayMenu();
     } catch (err) {
       console.warn('Tray unavailable:', err && err.message ? err.message : err);
       tray = null;
     }
 
-    if (isFirstLaunch) {
-      openPairWindow().catch((err) => {
-        console.warn('Could not open pair window:', err && err.message ? err.message : err);
-      });
-    }
+    if (isFirstLaunch || firstTime || wantsWindow) showHome();
   });
 }
 
-if (isGuideMode) {
-  runGuideMode();
-} else {
+if (wrongDisplay) {
+  startAgain([...process.argv.slice(1), '--ozone-platform=x11']);
+  app.exit(0);
+} else if (isSecond || (guideFlagIdx === -1 && readJson('role.json').role === 'player')) {
   runHostMode();
+} else {
+  runHome();
 }

@@ -14,6 +14,8 @@
 - [x] 12. **More than one helper:** each guide has a name and a fairy colour
 - [x] 13. **Second-screen mode:** nothing runs on the player's PC; hints go to a phone or tablet
 - [x] 14. **Safe mode:** Navi steps aside while anti-cheat software runs
+- [x] 17. **Player and helper sides:** Navi asks who you are, and PCs pair with a 6-digit code
+- [x] 18. **Start the stream from Navi:** a launcher for Moonlight, with the drawing tools on top
 - [ ] 15. **Signed Windows app** (needs an application to SignPath)
 - [ ] 16. **List of games people have tested**
 
@@ -22,6 +24,8 @@
 - [ ] Safe mode with real anti-cheat on Windows
 - [ ] Second-screen mode with a real Moonlight window, on Windows and on Wayland
 
+- [ ] Pairing between two real PCs, one of them Windows
+- [ ] Starting Moonlight from Navi on Windows, and on a PC with two monitors
 - [ ] A real game on a Windows PC, in borderless mode
 - [ ] The overlay seen through Moonlight and Sunshine
 - [ ] Steam game mode on a Deck

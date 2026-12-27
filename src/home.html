@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width">
+  <title>Navi</title>
+  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body class="ui">
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-screen" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="10.5" rx="2"/><path d="M7 17h6"/></symbol>
+    <symbol id="i-link" viewBox="0 0 20 20"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1"/><path d="M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.3"/><circle cx="7.5" cy="14" r="2.3"/></symbol>
+    <symbol id="i-people" viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="3"/><path d="M2 16.5c0-3 2.3-5 5.5-5s5.5 2 5.5 5M13 4.3a3 3 0 0 1 0 5.4M15 12c1.9.7 3 2.3 3 4.5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 20 20"><rect x="5" y="2.5" width="10" height="15" rx="2"/><path d="M9 14.7h2"/></symbol>
+    <symbol id="i-fairy" viewBox="0 0 20 20"><path d="M9.2 9C5.5 8 2.5 5 3 2.8 6 3 8.8 5.5 9.2 9zM10.8 9c3.7-1 6.7-4 6.2-6.2-3 .2-5.8 2.7-6.2 6.2zM9 11.5c-2.7 0-4.7 1.7-4.6 4C7 15.7 8.7 14 9 11.5zM11 11.5c2.7 0 4.7 1.7 4.6 4-2.6.2-4.3-1.5-4.6-4z"/></symbol>
+  </svg>
+
+  <main id="choose" hidden>
+    <img src="../public/fairy.svg" width="60" height="60" alt="">
+    <h1>Who are you?</h1>
+    <p class="lead">Navi lets someone help you play by drawing on your screen.</p>
+    <div class="roles">
+      <button type="button" class="role" data-role="player">
+        <svg viewBox="0 0 240 130" aria-hidden="true">
+          <circle class="glow" cx="120" cy="72" r="56"/>
+          <path class="body" d="M84 38h72c22 0 31 17 35 39 3 18 1 35-12 35-12 0-18-18-29-23H90c-11 5-17 23-29 23-13 0-15-17-12-35 4-22 13-39 35-39z"/>
+          <path class="ink" d="M82 54v18M73 63h18"/>
+          <circle class="dot" cx="154" cy="53" r="4.5"/><circle class="dot" cx="154" cy="73" r="4.5"/><circle class="dot" cx="144" cy="63" r="4.5"/><circle class="lit" cx="164" cy="63" r="6"/>
+          <circle class="line" cx="105" cy="79" r="8"/><circle class="line" cx="135" cy="79" r="8"/>
+          <path class="mark" d="M176 34l9-10M185 42l13-5M165 28l3-13"/>
+        </svg>
+        <b>I'm playing</b><span>Someone helps me. Their marks and hints appear on this screen.</span>
+      </button>
+      <button type="button" class="role" data-role="helper">
+        <svg viewBox="0 0 240 130" aria-hidden="true">
+          <circle class="glow" cx="120" cy="62" r="56"/>
+          <rect class="body" x="52" y="16" width="136" height="84" rx="9"/>
+          <path class="line" d="M104 116h32M120 101v14"/>
+          <path class="hill" d="M58 84l24-24 17 15 27-32 56 51H64a6 6 0 0 1-6-6z"/>
+          <path class="mark" d="M155 34c12 5 14 20 5 29-9 8-25 7-31-3-7-12 1-26 15-28 9-1 17 2 21 8"/>
+          <path class="pointer" d="M163 47l26 11-11 4-5 11z"/>
+        </svg>
+        <b>I'm helping</b><span>I watch someone play, and draw on their screen from here.</span>
+      </button>
+    </div>
+    <p class="hint-text">You can change this later.</p>
+  </main>
+
+  <div id="app-shell" hidden>
+    <aside>
+      <div class="brand"><img src="../public/fairy.svg" width="34" height="34" alt="">Navi</div>
+      <nav aria-label="Pages">
+        <button type="button" data-page="watch" data-for="helper"><svg><use href="#i-screen"/></svg>Watch</button>
+        <button type="button" data-page="connection" data-for="helper"><svg><use href="#i-link"/></svg>Connection</button>
+        <button type="button" data-page="helpers" data-for="player"><svg><use href="#i-people"/></svg>Helpers</button>
+        <button type="button" data-page="helpers" data-for="second"><svg><use href="#i-phone"/></svg>Devices</button>
+        <button type="button" data-page="fairy" data-for="player second"><svg><use href="#i-fairy"/></svg>Fairy</button>
+        <button type="button" data-page="settings"><svg><use href="#i-settings"/></svg>Settings</button>
+      </nav>
+      <div class="status">
+        <p role="status"><i id="dot"></i><b id="status"></b></p>
+        <p id="status-more"></p>
+        <label class="switch" data-for="player second"><input type="checkbox" role="switch" id="sharing"><i></i> Share screen</label>
+      </div>
+    </aside>
+
+    <main id="content" tabindex="-1">
+      <!-- Helper -->
+      <section id="page-watch" hidden>
+        <header><h1>Watch</h1><p>See their screen, and draw on it.</p></header>
+        <p class="error" role="alert" hidden></p>
+        <div id="not-paired" class="card empty">
+          <svg viewBox="0 0 220 90" aria-hidden="true">
+            <rect class="body" x="8" y="14" width="78" height="50" rx="7"/><path class="line" d="M36 76h22M47 65v10"/>
+            <rect class="body" x="134" y="14" width="78" height="50" rx="7"/><path class="line" d="M162 76h22M173 65v10"/>
+            <path class="mark dashes" d="M94 39h32"/><circle class="mark" cx="173" cy="39" r="12"/>
+          </svg>
+          <h2>Connect to their PC first</h2>
+          <p>It takes a minute, and you only do it once.</p>
+          <button type="button" class="btn primary" data-page="connection">Connect to their PC</button>
+        </div>
+        <div id="ready">
+          <div class="card">
+            <div class="pc"><span class="tile"><svg><use href="#i-screen"/></svg></span><div><b class="pc-name"></b><small class="pc-address"></small></div></div>
+            <form id="watch">
+              <div class="wide"><label for="app">What to watch</label><select id="app" class="field"></select></div>
+              <div><label for="size">Picture size</label><select id="size" class="field">
+                <option value="">As set in Moonlight</option><option value="1280x720">720p</option><option value="1920x1080">1080p</option><option value="2560x1440">1440p</option><option value="3840x2160">4K</option>
+              </select></div>
+              <div><label for="rate">Frames a second</label><select id="rate" class="field">
+                <option value="">As set in Moonlight</option><option>30</option><option>60</option><option>120</option>
+              </select></div>
+              <div class="wide foot">
+                <i id="app-spin" class="spin"></i><p id="app-note" class="hint-text" role="status"></p>
+                <button type="button" id="retry" class="btn ghost" hidden>Try again</button>
+                <button type="submit" class="btn primary">Watch and draw</button>
+              </div>
+            </form>
+            <div id="unpaired" class="callout" hidden>
+              <h2>Moonlight does not know this PC yet</h2>
+              <p>Open Moonlight, choose <b class="pc-name"></b>, and type the PIN it shows into Sunshine on their PC. Then come back here.</p>
+              <div class="buttons"><button type="button" class="btn primary" data-action="moonlight">Open Moonlight</button><button type="button" class="btn ghost" data-action="recheck">Check again</button></div>
+            </div>
+            <div id="missing" class="callout" hidden>
+              <h2>Get Moonlight to watch smoothly</h2>
+              <p>Moonlight is a free app that shows their screen. Navi could not find it on this PC.</p>
+              <div class="buttons"><button type="button" class="btn primary" data-action="install">Get Moonlight</button><button type="button" class="btn ghost" data-action="locate">I have it already</button></div>
+            </div>
+            <div id="starting" class="callout" hidden>
+              <h2><i class="spin"></i>Starting Moonlight…</h2>
+              <p>The drawing tools appear when the picture does.</p>
+              <div class="buttons"><button type="button" class="btn" data-action="stop">Stop</button></div>
+            </div>
+            <div id="streaming" class="callout" hidden>
+              <h2><span>You are watching <span class="app-name"></span></span></h2>
+              <p>The drawing tools are over the picture.</p>
+              <div class="buttons"><button type="button" class="btn primary" data-action="show">Show the drawing tools</button><button type="button" class="btn" data-action="stop">Stop</button></div>
+            </div>
+          </div>
+          <div id="others">
+            <h2 class="group">Other ways to draw</h2>
+            <div class="card rows">
+              <div class="row"><div><b>Over a stream I started</b><small>Moonlight is already open. Navi puts the drawing tools on top.</small></div><button type="button" class="btn" data-action="draw">Draw</button></div>
+              <div class="row"><div><b>Without Moonlight</b><small>Draw on a still picture of their screen that updates slowly.</small></div><button type="button" class="btn" data-action="window">Open</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-connection" hidden>
+        <header><h1>Connection</h1><p id="connection-lead"></p></header>
+        <form id="pair" class="card">
+          <fieldset>
+            <legend>1. Choose their PC</legend>
+            <p class="hint-text">Ask them to open Navi and choose <b>I'm playing</b>. A 6-digit code appears there.</p>
+            <div id="players"></div>
+            <div class="looking"><p id="looking" class="hint-text" role="status"></p><button type="button" id="again" class="btn ghost">Look again</button></div>
+            <details id="manual">
+              <summary>Type the address instead</summary>
+              <label for="address">Address shown next to the code</label>
+              <input id="address" class="field" placeholder="192.168.1.20" autocomplete="off" spellcheck="false">
+            </details>
+          </fieldset>
+          <div class="step">
+            <label for="code">2. Type the code on their screen</label>
+            <div class="code-row">
+              <div class="code"><input id="code" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="pair-error"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              <button type="submit" class="btn primary">Connect</button>
+            </div>
+            <p id="pair-error" class="error" role="alert" hidden></p>
+          </div>
+        </form>
+        <div id="paste" class="card rows"><div class="row"><div><b>Got a link instead?</b><small>Copy the link they sent you, then use it here.</small></div><button type="button" class="btn" data-action="paste">Use copied link</button></div></div>
+        <div id="paired" class="card rows">
+          <div class="row"><div class="pc"><span class="tile"><svg><use href="#i-screen"/></svg></span><div><b class="pc-name"></b><small class="pc-address"></small></div></div><button type="button" class="btn" data-page="watch">Go to Watch</button></div>
+          <div class="row"><div><b>Pair with another PC</b><small>Navi forgets this one. You need a new code to come back to it.</small></div><button type="button" class="btn" data-action="forget">Pair another</button></div>
+        </div>
+      </section>
+
+      <!-- Player -->
+      <section id="page-helpers" hidden>
+        <header><h1 id="helpers-title"></h1><p id="helpers-lead"></p></header>
+        <p id="blocked" class="notice" role="status" hidden></p>
+        <p id="offline" class="notice" hidden>This PC is not on a network, so other devices cannot reach it yet.</p>
+
+        <div id="code-card" class="card split" data-for="player">
+          <div>
+            <h2>Helper on a PC</h2>
+            <p id="code-words">On their PC, open Navi, choose <b>I'm helping</b> and type this code.</p>
+            <p id="code-after" hidden></p>
+            <p class="meta">Address <span class="host"></span></p>
+          </div>
+          <div class="well">
+            <div id="pair-code"></div>
+            <p id="pair-note" class="hint-text">Works once, for 10 minutes</p>
+            <div id="pair-ended" role="status" hidden><p></p><button type="button" class="btn" data-action="code">New code</button></div>
+          </div>
+        </div>
+
+        <div id="links"></div>
+
+        <div class="card rows" data-for="second">
+          <div class="row"><div><b>Draw over Moonlight</b><small>Opens the drawing tools on this PC, on top of the stream.</small></div><button type="button" class="btn" data-action="draw">Draw</button></div>
+          <div class="row"><div><b>Game window</b><small>Pick the window again if the wrong picture is shown.</small></div><button type="button" class="btn" data-action="choose">Choose</button></div>
+        </div>
+
+        <div class="card" id="connected">
+          <h2>Connected now</h2>
+          <ul id="guides"></ul>
+          <p id="nobody" class="hint-text">Nobody yet. Helpers show up here while they are watching.</p>
+        </div>
+      </section>
+
+      <section id="page-fairy" hidden>
+        <header><h1>Fairy</h1><p>It flies to whatever your helper points at.</p></header>
+        <div id="preview" aria-hidden="true">
+          <svg viewBox="0 0 640 150" preserveAspectRatio="xMidYMax slice"><path class="far" d="M0 96c70-34 130-30 200-8s120 20 190-10 160-26 250 12v60H0z"/><path class="near" d="M0 126c90-26 170-18 260-4s240 8 380-22v50H0z"/></svg>
+          <i></i><i></i><i></i><i></i><i></i><img src="../public/fairy.svg" alt="">
+        </div>
+        <div class="card rows">
+          <fieldset class="row"><legend>Colour</legend><div class="swatches" data-choices="color"></div></fieldset>
+          <fieldset class="row"><legend>Trail</legend><div class="segments" data-choices="trail"></div></fieldset>
+          <fieldset class="row"><legend>Sound with each hint</legend><div class="segments" data-choices="sound"></div></fieldset>
+          <label class="row"><span><b>Read hints aloud</b><small>A voice says each hint, so you can keep your eyes on the game.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="voice"><i></i></span></label>
+        </div>
+      </section>
+
+      <!-- Everyone -->
+      <section id="page-settings" hidden>
+        <header><h1>Settings</h1><p id="settings-lead"></p></header>
+        <p class="error" role="alert" hidden></p>
+
+        <div class="card rows" data-for="player">
+          <label class="row"><span><b>Safe mode</b><small>Navi leaves the screen by itself while anti-cheat software is running.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="safe"><i></i></span></label>
+          <label class="row"><span><b>Answer with the controller</b><small>Hold View and press the D-pad to say "Got it" or "Show me again".</small></span><span class="switch"><input type="checkbox" role="switch" data-set="pad"><i></i></span></label>
+        </div>
+
+        <div class="card rows">
+          <div class="row" data-for="helper"><div><b>I'm helping</b><small>You watch someone play and draw on their screen.</small></div><button type="button" class="btn" data-role="player">I'm playing instead</button></div>
+          <div class="row" data-for="player"><div><b>I'm playing</b><small>Your helper draws on this screen.</small></div><button type="button" class="btn" data-role="helper">I'm helping instead</button></div>
+          <div class="row" data-for="second"><div><b>I'm helping, from this PC</b><small>To draw on their own screen instead, connect to Navi on their PC.</small></div><button type="button" class="btn" data-role="helper">Connect to their PC</button></div>
+          <div class="row" data-for="helper"><div><b>Moonlight</b><small id="moonlight-path">Looking for it…</small></div><div class="buttons"><button type="button" class="btn" id="moonlight-change" data-action="locate">Change</button><button type="button" class="btn" id="moonlight-open" data-action="moonlight">Open</button></div></div>
+          <div class="row" data-for="player second"><div><b>Adventure journal</b><small>The moments you saved, with pictures.</small></div><button type="button" class="btn" data-action="journal">Open</button></div>
+          <label class="row"><span><b>Update automatically</b><small>New versions install when you close Navi.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="updates"><i></i></span></label>
+        </div>
+
+        <div class="card rows">
+          <div class="row" data-for="helper"><div><b>Second-screen mode for online games</b><small>Some games do not allow drawing on the screen. Navi then runs only on this PC, and your hints appear on a phone or tablet beside the player.</small></div><button type="button" class="btn" data-action="second">Switch</button></div>
+          <div class="row" data-for="player"><div><b>Second-screen mode for online games</b><small>Some games do not allow drawing on the screen. Navi can run on your helper's PC instead, with the hints on a phone or tablet beside you. Turn it on here only if this is the helper's PC.</small></div><button type="button" class="btn" data-action="second">Turn on here</button></div>
+          <div class="row" data-for="second"><div><b>Second-screen mode is on</b><small>Navi runs only on this PC, next to Moonlight. Close it on the player's PC.</small></div><button type="button" class="btn" data-action="second">Turn off</button></div>
+        </div>
+
+        <div class="card">
+          <h2>Shortcuts</h2>
+          <dl id="shortcuts">
+            <div data-for="helper"><dt>Show or hide the drawing tools</dt><dd>D</dd></div>
+            <div data-for="player"><dt>Ask for help</dt><dd>H</dd></div>
+            <div data-for="player"><dt>Got it</dt><dd>G</dd></div>
+            <div data-for="player"><dt>Show me again</dt><dd>A</dd></div>
+            <div data-for="player"><dt>Where?</dt><dd>W</dd></div>
+            <div data-for="player second"><dt>Save this moment</dt><dd>J</dd></div>
+            <div data-for="player second"><dt>Pause or resume</dt><dd>N</dd></div>
+          </dl>
+        </div>
+        <p class="about"><span id="version"></span><button type="button" class="btn" id="update" data-action="update" hidden></button></p>
+      </section>
+    </main>
+  </div>
+
+  <template id="link-card">
+    <div class="card split link">
+      <div><h2></h2><p></p><p class="meta">Address <span class="host"></span></p><button type="button" class="btn copy">Copy link</button></div>
+      <div class="well"><img width="136" height="136" alt=""></div>
+    </div>
+  </template>
+  <script src="home.js"></script>
+</body>
+</html>

@@ -268,7 +268,7 @@
       hidePicture();
       toast('Got it');
     } else if (kind === 'where') {
-      toast(guides.length ? 'Asked where' : 'No guide is connected');
+      toast(guides.length ? 'Asked where' : 'No helper is connected');
     } else if (kind === 'again' && !paused) {
       if (!lastHint && !recent.length) { toast('Nothing to show again'); return; }
       if (lastHint) { showHint(lastHint.text, lastHint.by); speak(lastHint.text); }
@@ -363,7 +363,7 @@
       document.body.classList.toggle('hint-top', Boolean(msg.hintTop));
       if (second) {
         document.getElementById('pause').setAttribute('aria-pressed', paused ? 'true' : 'false');
-        idleEl.textContent = paused ? 'Paused' : guides.length ? 'Your guide is watching over you' : 'Waiting for your guide';
+        idleEl.textContent = paused ? 'Paused' : guides.length ? 'Your helper is watching over you' : 'Waiting for your helper';
         if (msg.screen) stageEl.style.aspectRatio = msg.screen.w + ' / ' + msg.screen.h;
       }
       notes = (msg.notes && typeof msg.notes === 'object') ? msg.notes : {};

@@ -1,0 +1,67 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { createServer } = require('../src/server');
+const { findPlayers, pair, parseAddress } = require('../src/find');
+
+const token = 'ab'.repeat(16);
+const start = async (t) => {
+  const server = await createServer({ token, port: 0, host: '0.0.0.0' });
+  t.after(() => server.close());
+  return { server, address: `127.0.0.1:${server.port}`, ended: [] };
+};
+const wrong = (code) => String((Number(code) + 1) % 1000000).padStart(6, '0');
+
+test('the right code gives the pairing link once', async (t) => {
+  const { server, address, ended } = await start(t);
+  server.on('pairing', (why) => ended.push(why));
+  assert.match((await pair(address, '123456')).error, /not showing a code/);
+  const code = server.openPairing();
+  assert.match(code, /^\d{6}$/);
+  const { link, name } = await pair(address, `${code.slice(0, 3)} ${code.slice(3)}`);
+  assert.equal(link, `http://${address}/#${token}`);
+  assert.ok(name);
+  assert.deepEqual(ended, ['paired']);
+  assert.match((await pair(address, code)).error, /not showing a code/);
+});
+
+test('five wrong codes end pairing, and closing the window does too', async (t) => {
+  const { server, address, ended } = await start(t);
+  server.on('pairing', (why) => ended.push(why));
+  const code = server.openPairing();
+  for (let i = 0; i < 5; i += 1) assert.match((await pair(address, wrong(code))).error, /not right/);
+  assert.deepEqual(ended, ['locked']);
+  assert.ok((await pair(address, code)).error);
+  const next = server.openPairing();
+  server.closePairing();
+  assert.ok((await pair(address, next)).error);
+});
+
+test('a PC is found only while it shows a code, and never gives the token away', async (t) => {
+  const { server, address } = await start(t);
+  const look = () => findPlayers({ port: server.port, own: ['127.0.0.9'] });
+  assert.deepEqual(await look(), []);
+  server.openPairing();
+  assert.ok((await look()).some((p) => p.address === address));
+  const res = await fetch(`http://${address}/pair`);
+  assert.ok(!(await res.text()).includes(token));
+  assert.equal(res.headers.get('access-control-allow-origin'), null);
+});
+
+test('addresses', () => {
+  assert.deepEqual(parseAddress(' 192.168.1.5 '), { host: '192.168.1.5', port: 47800 });
+  assert.deepEqual(parseAddress('den-pc:1234'), { host: 'den-pc', port: 1234 });
+  for (const bad of ['', 'http://x', 'a/b', 'x:99999', 'u@h', null]) assert.equal(parseAddress(bad), null);
+});
+
+test('a busy browser connection does not stall closing', async () => {
+  const server = await createServer({ token, port: 0, host: '127.0.0.1' });
+  const socket = require('node:net').connect(server.port, '127.0.0.1');
+  socket.on('error', () => {});
+  await new Promise((resolve) => socket.once('connect', resolve));
+  socket.write('GET / HTTP/1.1\r\nHost: x\r\n'); // a request that never ends
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const late = new Promise((_, reject) => setTimeout(() => reject(new Error('close() stalled')), 2000).unref());
+  await Promise.race([server.close(), late]);
+});

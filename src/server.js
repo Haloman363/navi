@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 const { WebSocket, WebSocketServer } = require('ws');
 
@@ -32,6 +33,10 @@ const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', voice: 
 // A taught hint comes back after each of these gaps, then stops.
 const TEACH_GAPS_MS = [2, 5, 12, 30].map((m) => m * 60000);
 const TEACH_QUIET_MS = 20000;
+
+// A pairing code dies after this long, one use, or a few wrong guesses.
+const PAIR_MS = 10 * 60000;
+const PAIR_TRIES = 5;
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -308,6 +313,7 @@ function createServer({
   let savingMoment = false;
   let nextClientId = 1;
   let visible = false;
+  let pairing = null; // { code, tries, timer }
   let screenSize =
     screen && typeof screen.w === 'number' && typeof screen.h === 'number' && screen.w > 0 && screen.h > 0
       ? { w: screen.w, h: screen.h }
@@ -385,6 +391,7 @@ function createServer({
     for (const c of clients) {
       sendJson(c, payload);
     }
+    emitter.emit('state');
   }
 
   function relay(sender, obj) {
@@ -504,6 +511,36 @@ function createServer({
       });
   }
 
+  function endPairing(why) {
+    if (!pairing) return;
+    clearTimeout(pairing.timer);
+    pairing = null;
+    if (why) emitter.emit('pairing', why);
+  }
+
+  // Without a code: says which PC this is, so a helper can find it. With the right one: hands over the token.
+  // The code travels in a header of our own, which a web page elsewhere cannot send without permission.
+  function answerPairing(req, res, headers) {
+    const send = (status, body) =>
+      sendResponse(res, status, { ...headers, 'Content-Type': MIME_TYPES['.json'], 'Cache-Control': 'no-store' }, JSON.stringify(body));
+    if (!pairing) {
+      send(404, { app: 'navi' });
+      return;
+    }
+    const name = os.hostname().slice(0, 64);
+    const code = req.headers['x-navi-code'];
+    if (code === undefined) {
+      send(200, { app: 'navi', name });
+    } else if (tokensEqual(code, pairing.code)) {
+      send(200, { app: 'navi', name, token: authToken });
+      endPairing('paired');
+    } else {
+      send(403, { app: 'navi' });
+      pairing.tries -= 1;
+      if (pairing.tries <= 0) endPairing('locked');
+    }
+  }
+
   const httpServer = http.createServer((req, res) => {
     const baseHeaders = {
       'X-Content-Type-Options': 'nosniff',
@@ -512,6 +549,11 @@ function createServer({
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       sendResponse(res, 405, { ...baseHeaders, 'Content-Type': 'text/plain; charset=utf-8' }, 'Method Not Allowed');
+      return;
+    }
+
+    if (req.method === 'GET' && req.url === '/pair') {
+      answerPairing(req, res, baseHeaders);
       return;
     }
 
@@ -791,6 +833,8 @@ function createServer({
     },
   });
 
+  Object.defineProperty(emitter, 'guides', { get: guideList });
+
   emitter.setSettings = (next) => setSettings(next);
   emitter.reply = reply;
   emitter.keepMoment = () => keepMoment('');
@@ -820,7 +864,7 @@ function createServer({
     const payload = JSON.stringify({ t: 'help' });
     for (const c of clients) {
       if (c.role === 'guide') sendJson(c, payload);
-      else sendJson(c, { t: 'say', text: guideCount() ? 'Asked for help' : 'No guide is connected' });
+      else sendJson(c, { t: 'say', text: guideCount() ? 'Asked for help' : 'No helper is connected' });
     }
   };
 
@@ -840,7 +884,21 @@ function createServer({
     broadcastState();
   };
 
+  // Returns a new 6-digit code. Event 'pairing' tells how it ended: 'paired', 'locked' or 'expired'.
+  emitter.openPairing = function openPairing() {
+    endPairing();
+    pairing = {
+      code: String(crypto.randomInt(1000000)).padStart(6, '0'),
+      tries: PAIR_TRIES,
+      timer: setTimeout(() => endPairing('expired'), PAIR_MS),
+    };
+    pairing.timer.unref();
+    return pairing.code;
+  };
+  emitter.closePairing = () => endPairing();
+
   emitter.close = function close() {
+    endPairing();
     clearInterval(teachTimer);
     return new Promise((resolve) => {
       for (const ws of wss.clients) {
@@ -852,6 +910,7 @@ function createServer({
       }
       wss.close(() => {
         httpServer.close(() => resolve());
+        httpServer.closeAllConnections(); // a browser holding one open must not stall quitting
       });
     });
   };

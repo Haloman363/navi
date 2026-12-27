@@ -29,6 +29,7 @@
   var streamPanel = document.getElementById('stream-panel');
   var btnStreamClose = document.getElementById('btn-stream-close');
   var streamPreset = document.getElementById('stream-preset');
+  var streamCustom = document.getElementById('stream-custom');
   var streamWInput = document.getElementById('stream-w');
   var streamHInput = document.getElementById('stream-h');
   var btnStreamApply = document.getElementById('btn-stream-apply');
@@ -60,10 +61,11 @@
   var connected = false;
   var fatalError = false;
   var paused = false;
-  var pausedText = 'Paused by player';
+  var pausedText = 'They paused Navi';
   var secondScreen = false;
   var screen = { w: 1920, h: 1080 };
-  var customStream = loadStreamSize();
+  var given = /^(\d{3,4})x(\d{3,4})$/.exec(params.get('stream') || ''); // Navi started the stream and knows its size
+  var customStream = given ? { w: Number(given[1]), h: Number(given[2]) } : loadStreamSize();
   var stageW = 1;
   var stageH = 1;
 
@@ -101,11 +103,45 @@
   var helpActive = false;
 
   if (isOver) {
+    // One bar over the game: the panel buttons join the tools, and the status shows only when something is wrong.
+    document.querySelector('.dock').appendChild(document.querySelector('.topbar-actions'));
+    document.getElementById('notices').prepend(statusEl);
     btnStream.hidden = false;
     var btnExit = document.getElementById('btn-exit');
     btnExit.hidden = false;
     btnExit.addEventListener('click', function () { window.close(); });
     syncStreamInputs();
+    if (window.naviApp) {
+      document.getElementById('stream-tools').hidden = false;
+      document.querySelectorAll('[data-app]').forEach(function (b) {
+        if (b.dataset.needs && !window.naviApp[b.dataset.needs]) b.hidden = true;
+        b.addEventListener('click', function () { window.naviApp.tools(b.dataset.app); });
+      });
+    }
+  }
+
+  function icon(name) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    svg.setAttribute('class', 'i');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  // A small icon button. Its words show beside the icon where there is room for them.
+  function iconButton(name, words, label) {
+    var b = document.createElement('button');
+    var span = document.createElement('span');
+    b.type = 'button';
+    b.className = 'icon-btn';
+    b.title = words;
+    if (label) b.setAttribute('aria-label', label);
+    span.textContent = words;
+    b.append(icon(name), span);
+    return b;
   }
 
   function loadStreamSize() {
@@ -141,6 +177,7 @@
     streamHInput.value = String(s.h);
     if (!customStream) {
       streamPreset.value = 'auto';
+      streamCustom.hidden = true;
       return;
     }
     var key = customStream.w + 'x' + customStream.h;
@@ -152,6 +189,7 @@
       }
     }
     streamPreset.value = found ? key : 'custom';
+    streamCustom.hidden = found;
   }
 
   function activeRect() {
@@ -173,7 +211,7 @@
       return;
     }
     if (!connected) {
-      stageMessage.textContent = 'Disconnected — reconnecting…';
+      stageMessage.textContent = 'Connection lost. Trying again…';
       stageMessage.hidden = false;
     } else if (paused) {
       stageMessage.textContent = pausedText;
@@ -183,11 +221,11 @@
       stageMessage.hidden = false;
     } else if (noFrameReason === 'unavailable' && !currentImg) {
       stageMessage.textContent = secondScreen
-        ? 'Start the stream in Moonlight on the PC that runs Navi'
-        : 'Screen capture unavailable — you can still draw here';
+        ? 'Start the stream in Moonlight on the PC that runs Navi.'
+        : 'No picture of their screen. You can still draw here.';
       stageMessage.hidden = false;
     } else if (!currentImg) {
-      stageMessage.textContent = 'Waiting for screen image — you can still draw here';
+      stageMessage.textContent = 'Waiting for their screen. You can already draw here.';
       stageMessage.hidden = false;
     } else {
       stageMessage.hidden = true;
@@ -222,10 +260,10 @@
       bgCtx.drawImage(currentImg, r.x, r.y, r.w, r.h);
     } else {
       // Blank drawing frame matching the player's screen aspect.
-      bgCtx.fillStyle = '#0f1829';
+      bgCtx.fillStyle = '#1a1e1c';
       bgCtx.fillRect(r.x, r.y, r.w, r.h);
     }
-    bgCtx.strokeStyle = 'rgba(186, 230, 253, 0.25)';
+    bgCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
     bgCtx.lineWidth = 1;
     bgCtx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(0, r.w - 1), Math.max(0, r.h - 1));
   }
@@ -518,10 +556,24 @@
   colorButtons.forEach(function (btn) {
     btn.addEventListener('click', function () {
       color = btn.dataset.color;
+      btnColor.style.setProperty('--paint', color);
+      showColors(false);
       colorButtons.forEach(function (b) {
         b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
       });
     });
+  });
+
+  // On a phone the colours are behind one button.
+  var btnColor = document.getElementById('btn-color');
+  var colorGroup = document.getElementById('colors');
+  function showColors(on) {
+    colorGroup.classList.toggle('open', on);
+    btnColor.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  btnColor.addEventListener('click', function () { showColors(!colorGroup.classList.contains('open')); });
+  document.addEventListener('pointerdown', function (ev) {
+    if (!btnColor.parentElement.contains(ev.target)) showColors(false);
   });
 
   btnPin.addEventListener('click', function () {
@@ -563,15 +615,14 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
-    var icon = target.querySelector('svg') || document.getElementById('icon-' + item[0].toLowerCase()).content.firstElementChild;
-    b.append(icon.cloneNode(true), item[0]);
+    b.append(target.querySelector('svg').cloneNode(true), item[0]);
     b.addEventListener('click', function () { ring.hidden = true; target.click(); });
     ring.appendChild(b);
   });
   drawCanvas.addEventListener('contextmenu', function (ev) {
     ev.preventDefault();
     if (ev.pointerType && ev.pointerType !== 'mouse') return; // a long press is a ping, not a menu
-    var half = 160;
+    var half = 120;
     ring.style.left = Math.max(half, Math.min(window.innerWidth - half, ev.clientX)) + 'px';
     ring.style.top = Math.max(half, Math.min(window.innerHeight - half, ev.clientY)) + 'px';
     ring.hidden = false;
@@ -583,7 +634,7 @@
   ring.addEventListener('keydown', function (ev) {
     var all = Array.from(ring.querySelectorAll('button'));
     var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
-    if (ev.key === 'Escape') ring.hidden = true;
+    if (ev.key === 'Escape') { ev.preventDefault(); ring.hidden = true; }
     if (!step) return;
     ev.preventDefault();
     all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus();
@@ -592,7 +643,8 @@
   // Hint sending
   var btnHintTop = document.getElementById('btn-hint-top');
   btnHintTop.addEventListener('click', function () {
-    if (conn) conn.send({ t: 'hintTop', on: btnHintTop.getAttribute('aria-pressed') !== 'true' });
+    var on = btnHintTop.getAttribute('aria-pressed') !== 'true';
+    if (conn && conn.send({ t: 'hintTop', on: on })) toast('Hints now show at the ' + (on ? 'top' : 'bottom') + ' of their screen');
   });
 
   function sendHint(raw) {
@@ -625,9 +677,15 @@
   var keysDevice = document.getElementById('keys-device');
   var keysPick = document.getElementById('keys-pick');
   var btnCombo = document.getElementById('btn-combo');
-  btnCombo.addEventListener('click', function () {
-    btnCombo.setAttribute('aria-pressed', btnCombo.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
-  });
+  var keysNote = document.getElementById('keys-note');
+  function setCombo(on) {
+    btnCombo.setAttribute('aria-pressed', on ? 'true' : 'false');
+    keysNote.textContent = on
+      ? 'Each press adds a step to the hint. Press Send when it is ready.'
+      : 'Press one to light it up on their screen. Words in the hint field go with it, and a word in *stars* gets a colour.';
+  }
+  btnCombo.addEventListener('click', function () { setCombo(btnCombo.getAttribute('aria-pressed') !== 'true'); });
+  setCombo(false);
 
   function renderKeys() {
     var spec = { device: keysDevice.value === 'key' ? 'key' : 'pad', ps: keysDevice.value === 'ps', lit: [] };
@@ -682,6 +740,15 @@
     panels.forEach(function (p) { setPanel(p[0], p[1], open && p[1] === panel); });
   }
 
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || ev.defaultPrevented || !ring.hidden) return;
+    panels.forEach(function (p) {
+      if (p[1].hidden) return;
+      if (p[1].contains(document.activeElement)) p[0].focus();
+      setPanel(p[0], p[1], false);
+    });
+  });
+
   btnNotes.addEventListener('click', function () { toggleOnly(notesPanel); });
   btnKeys.addEventListener('click', function () { toggleOnly(keysPanel); });
   btnStream.addEventListener('click', function () {
@@ -708,6 +775,7 @@
 
   streamPreset.addEventListener('change', function () {
     var val = streamPreset.value;
+    streamCustom.hidden = val !== 'custom';
     if (val === 'auto') {
       saveStreamSize(null);
       syncStreamInputs();
@@ -816,16 +884,16 @@
 
     if (!selectedGame) {
       var p = document.createElement('li');
-      p.className = 'empty-notes';
-      p.textContent = 'Add a game above to save control reminders.';
+      p.className = 'empty';
+      p.textContent = 'Keep the controls of a game here, and send one with a press. Start by adding a game.';
       notesList.appendChild(p);
       return;
     }
 
     if (draftItems.length === 0) {
       var empty = document.createElement('li');
-      empty.className = 'empty-notes';
-      empty.textContent = 'No rows yet. Tap "+ Row" to add a control.';
+      empty.className = 'empty';
+      empty.textContent = 'No notes for this game yet.';
       notesList.appendChild(empty);
       return;
     }
@@ -836,10 +904,10 @@
 
       var keyInput = document.createElement('input');
       keyInput.type = 'text';
-      keyInput.className = 'input';
+      keyInput.className = 'field note-key';
       keyInput.maxLength = 40;
       keyInput.placeholder = 'R3';
-      keyInput.setAttribute('aria-label', 'Key or button');
+      keyInput.setAttribute('aria-label', 'Button');
       keyInput.value = item.key;
       keyInput.addEventListener('input', function () {
         draftItems[index].key = keyInput.value;
@@ -848,10 +916,10 @@
 
       var textInput = document.createElement('input');
       textInput.type = 'text';
-      textInput.className = 'input';
+      textInput.className = 'field note-text';
       textInput.maxLength = 300;
       textInput.placeholder = 'What it does';
-      textInput.setAttribute('aria-label', 'Action description');
+      textInput.setAttribute('aria-label', 'What it does');
       textInput.value = item.text;
       textInput.addEventListener('input', function () {
         draftItems[index].text = textInput.value;
@@ -861,19 +929,15 @@
       var actions = document.createElement('div');
       actions.className = 'note-row-actions';
 
-      var sendBtn = document.createElement('button');
-      sendBtn.type = 'button';
-      sendBtn.className = 'btn-secondary note-send';
-      sendBtn.textContent = 'Send';
+      var sendBtn = iconButton('send', 'Send');
+      sendBtn.classList.add('note-send');
       sendBtn.addEventListener('click', function () {
         var msg = formatNoteHint(draftItems[index].key, draftItems[index].text);
         if (msg) sendHint(msg);
       });
 
-      var delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn-danger';
-      delBtn.textContent = 'Remove';
+      var delBtn = iconButton('trash', 'Remove');
+      delBtn.classList.add('danger');
       delBtn.addEventListener('click', function () {
         draftItems.splice(index, 1);
         setDirty(true);
@@ -881,10 +945,7 @@
         btnAddRow.disabled = !selectedGame || draftItems.length >= 60;
       });
 
-      var teachBtn = document.createElement('button');
-      teachBtn.type = 'button';
-      teachBtn.className = 'btn-secondary';
-      teachBtn.textContent = 'Practice';
+      var teachBtn = iconButton('repeat', 'Practice');
       teachBtn.addEventListener('click', function () {
         var msg = Keys.tag(formatNoteHint(draftItems[index].key, draftItems[index].text), keysDevice.value);
         if (msg && !paused && conn && conn.send({ t: 'teach', text: msg })) toast('Navi will repeat this now and then');
@@ -1031,6 +1092,12 @@
   function renderQuests() {
     btnShowQuests.setAttribute('aria-pressed', quests.show ? 'true' : 'false');
     questsList.replaceChildren();
+    if (!quests.items.length) {
+      var none = document.createElement('li');
+      none.className = 'empty';
+      none.textContent = 'No quests yet. Add the first thing to do.';
+      questsList.appendChild(none);
+    }
     quests.items.forEach(function (item, index) {
       var li = document.createElement('li');
       li.className = 'quest-row';
@@ -1049,9 +1116,10 @@
       label.append(box, words);
       var del = document.createElement('button');
       del.type = 'button';
-      del.className = 'icon-btn';
-      del.textContent = '×';
+      del.className = 'icon-btn danger';
+      del.title = 'Remove';
       del.setAttribute('aria-label', 'Remove ' + item.text);
+      del.appendChild(icon('close'));
       del.addEventListener('click', function () {
         sendQuests(quests.show, quests.items.filter(function (_, i) { return i !== index; }));
       });
@@ -1074,6 +1142,7 @@
   ['Nice one!', 'You did it!', 'Great find!', 'So close!'].forEach(function (text) {
     var b = document.createElement('button');
     b.type = 'button';
+    b.className = 'btn';
     b.textContent = text;
     b.addEventListener('click', function () { if (conn) conn.send({ t: 'cheer', text: text }); });
     document.getElementById('cheers').appendChild(b);
@@ -1164,13 +1233,16 @@
       var li = document.createElement('li');
       li.className = 'quest-row';
       var words = document.createElement('label');
-      words.textContent = Keys.spoken(lesson.text) + ' (' + lesson.left + ' left)';
+      words.textContent = Keys.spoken(lesson.text);
+      var left = document.createElement('span');
+      left.className = 'left';
+      left.textContent = lesson.left + ' left';
       var stop = document.createElement('button');
       stop.type = 'button';
-      stop.className = 'btn-secondary';
+      stop.className = 'btn ghost';
       stop.textContent = 'Stop';
       stop.addEventListener('click', function () { if (conn) conn.send({ t: 'teach.stop', text: lesson.text }); });
-      li.append(words, stop);
+      li.append(words, left, stop);
       list.appendChild(li);
     });
   }
@@ -1201,12 +1273,12 @@
       connected = true;
       var wasPaused = paused;
       paused = Boolean(msg.paused);
-      pausedText = msg.blocked ? 'Safe mode: ' + msg.blocked + ' is running on their PC' : 'Paused by player';
+      pausedText = msg.blocked ? 'Safe mode: ' + msg.blocked + ' is running on their PC' : 'They paused Navi';
       secondScreen = Boolean(msg.secondScreen);
       if (secondScreen) document.getElementById('journal-note').textContent = 'Keeps a picture of the game, without drawings, on the PC that runs Navi.';
       if (msg.screen && msg.screen.w > 0 && msg.screen.h > 0) {
         screen = { w: msg.screen.w, h: msg.screen.h };
-        if (isOver && !customStream) syncStreamInputs();
+        if (isOver && !customStream && streamPreset.value !== 'custom') syncStreamInputs();
       }
       cardGame = typeof msg.card === 'string' ? msg.card : null;
       btnHintTop.setAttribute('aria-pressed', msg.hintTop ? 'true' : 'false');
@@ -1222,7 +1294,7 @@
           noFrameReason = null;
           framePending = false;
         }
-        setStatus(isOver ? 'Overlay mode' : 'Connected', 'ok');
+        setStatus('Connected', 'ok');
         scheduleNextFrame();
       }
 
@@ -1310,10 +1382,10 @@
       stopFrameTimer();
       framePending = false;
       errorBanner.textContent = message === 'bad pairing link'
-        ? 'Bad pairing link — reopen the link shown on the player\'s PC.'
+        ? 'This link no longer works. Open the new one from the player\'s PC.'
         : message;
       errorBanner.hidden = false;
-      setStatus(message, 'bad');
+      setStatus('Not connected', 'bad');
       updateStageMessage();
     },
     onClose: function (info) {
@@ -1324,7 +1396,7 @@
         document.title = '(HELP!) ' + BASE_TITLE;
       }
       if (!info || !info.fatal) {
-        setStatus('Disconnected — reconnecting…', 'warn');
+        setStatus('Connection lost. Trying again…', 'warn');
       }
       updateStageMessage();
     }

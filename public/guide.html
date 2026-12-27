@@ -3,69 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Navi Guide</title>
+  <title>Navi</title>
   <link rel="icon" href="/fairy.svg">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/guide.css">
   <link rel="stylesheet" href="/keys.css">
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/guide.css">
 </head>
-<body>
+<body class="ui">
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.8"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.2L16 4.8a1.7 1.7 0 0 1 2.4 0l.8.8a1.7 1.7 0 0 1 0 2.4L8.7 18.5zM14 6.8l3.2 3.2"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5.5 18.5l13-13M9.5 5.5h9v9"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-.8 6.2 3.3 3.3v1.5h-11v-1.5l3.3-3.3zM12 15v5.5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 14L4 9.5 8.5 5M4 9.5h10a5.2 5.2 0 0 1 0 10.4h-3.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.8v5M13.8 10.8v5"/></symbol>
+    <symbol id="i-top" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 9.2h9" stroke-width="2.6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M20 4L10.5 13.5M20 4l-6 16-3.5-6.5L4 10z"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7.6 7h8.8a5 5 0 0 1 4.8 3.8l1 4.4c.6 2.6-2.3 4.2-4 2.2L16 15H8l-2.2 2.4c-1.7 2-4.6.4-4-2.2l1-4.4A5 5 0 0 1 7.6 7zM8.5 9.4v3.2M6.9 11h3.2M15.5 11h.01M17.5 11h.01"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 4h12a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 18 20H6a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 6 4zM8.3 9h7.4M8.3 12.5h7.4M8.3 16h4"/></symbol>
+    <symbol id="i-quest" viewBox="0 0 24 24"><path d="M4 6.8l1.6 1.6L8.6 5.2M4 16.3l1.6 1.6 3-3.2M12 7h8M12 16.5h8"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-stream" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h7M10.5 12H20M16.5 8.3L20.2 12l-3.7 3.7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M19.5 11A7.6 7.6 0 0 0 5.6 8M4.5 13a7.6 7.6 0 0 0 13.9 3M5.2 3.8V8h4.2M18.8 20.2V16h-4.2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16M10 6.2A9.6 9.6 0 0 1 12 6c5.5 0 9 6 9 6a15 15 0 0 1-2.6 3.2M6.3 7.6A15.5 15.5 0 0 0 3 12s3.5 6 9 6a9 9 0 0 0 4-1"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8.5h15M15.5 5l3.5 3.5-3.5 3.5M20 15.5H5M8.5 12L5 15.5 8.5 19"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="8.8" cy="10" r="1.5"/><path d="M5 17.5l5-4.5 3 2.5 3.5-3.5 4 4"/></symbol>
+  </svg>
+
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <img class="logo" src="/fairy.svg" width="34" height="34" alt="">
+        <img class="logo" src="/fairy.svg" width="26" height="26" alt="">
         <span class="brand-name">Navi</span>
       </div>
-
       <div id="status" class="status" role="status" aria-live="polite">Connecting…</div>
-
-      <div class="topbar-actions">
-        <button id="btn-stream" type="button" class="chip-btn" aria-pressed="false" aria-controls="stream-panel" hidden>Stream</button>
-        <button id="btn-keys" type="button" class="chip-btn" aria-pressed="false" aria-controls="keys-panel">Buttons</button>
-        <button id="btn-notes" type="button" class="chip-btn" aria-pressed="false" aria-controls="notes-panel">Notes</button>
-        <button id="btn-quests" type="button" class="chip-btn" aria-pressed="false" aria-controls="quests-panel">Quests</button>
-        <button id="btn-more" type="button" class="chip-btn" aria-pressed="false" aria-controls="more-panel">More</button>
-        <button id="btn-exit" type="button" class="chip-btn" hidden>Exit</button>
-      </div>
+      <nav class="topbar-actions" aria-label="Panels">
+        <button id="btn-keys" type="button" class="chip-btn" aria-pressed="false" aria-controls="keys-panel" aria-label="Buttons" title="Show a button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pad"/></svg><span>Buttons</span></button>
+        <button id="btn-notes" type="button" class="chip-btn" aria-pressed="false" aria-controls="notes-panel" aria-label="Notes" title="Control notes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-note"/></svg><span>Notes</span></button>
+        <button id="btn-quests" type="button" class="chip-btn" aria-pressed="false" aria-controls="quests-panel" aria-label="Quests" title="Quests"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-quest"/></svg><span>Quests</span></button>
+        <button id="btn-more" type="button" class="chip-btn" aria-pressed="false" aria-controls="more-panel" aria-label="More" title="Cheers, pictures and settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
+        <button id="btn-stream" type="button" class="chip-btn" aria-pressed="false" aria-controls="stream-panel" aria-label="Stream" title="Stream" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stream"/></svg><span>Stream</span></button>
+        <button id="btn-exit" type="button" class="chip-btn exit" aria-label="Exit" title="Exit" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-exit"/></svg><span>Exit</span></button>
+      </nav>
     </header>
-
-    <div id="help-banner" class="help-banner" role="alert" hidden>
-      <span class="help-text">Player asked for help!</span>
-      <button id="btn-help-dismiss" type="button" class="help-dismiss">Got it</button>
-    </div>
-
-    <div id="toast" class="toast" role="status" hidden></div>
-
-    <div id="error-banner" class="error-banner" role="alert" hidden></div>
-
-    <section id="stream-panel" class="popover-panel" aria-label="Stream size settings" hidden>
-      <div class="panel-header">
-        <h2 class="panel-title">Stream size</h2>
-        <button id="btn-stream-close" type="button" class="icon-btn" aria-label="Close stream settings">×</button>
-      </div>
-      <p class="panel-note">Match Moonlight's stream resolution when the aspect differs from the player's screen.</p>
-      <div class="stream-grid">
-        <label class="field-label" for="stream-preset">Preset</label>
-        <select id="stream-preset" class="input">
-          <option value="auto">Same as player</option>
-          <option value="1280x720">1280 × 720 (16:9)</option>
-          <option value="1920x1080">1920 × 1080 (16:9)</option>
-          <option value="1920x1200">1920 × 1200 (16:10)</option>
-          <option value="2560x1440">2560 × 1440 (16:9)</option>
-          <option value="3440x1440">3440 × 1440 (21:9)</option>
-          <option value="3840x2160">3840 × 2160 (16:9)</option>
-          <option value="custom">Custom</option>
-        </select>
-        <div class="stream-custom">
-          <label class="field-label" for="stream-w">W</label>
-          <input id="stream-w" type="number" class="input" min="160" max="7680" step="1" inputmode="numeric">
-          <span aria-hidden="true">×</span>
-          <label class="field-label" for="stream-h">H</label>
-          <input id="stream-h" type="number" class="input" min="120" max="4320" step="1" inputmode="numeric">
-          <button id="btn-stream-apply" type="button" class="btn-primary">Apply</button>
-        </div>
-      </div>
-    </section>
 
     <main id="stage" class="stage">
       <canvas id="bg-canvas" class="stage-canvas" aria-hidden="true"></canvas>
@@ -73,185 +59,214 @@
       <div id="stage-message" class="stage-message" aria-live="polite" hidden></div>
     </main>
 
-    <aside id="keys-panel" class="notes-panel keys-picker" aria-label="Show a button" hidden>
-      <div class="panel-header">
-        <h2 class="panel-title">Show a button</h2>
-        <button id="btn-keys-close" type="button" class="icon-btn" aria-label="Close buttons">×</button>
+    <!-- Over the stream this is the one floating bar with its popovers. Elsewhere it has no box of its own. -->
+    <div id="hud" class="hud">
+      <footer class="dock" aria-label="Drawing tools and hints">
+        <div class="toolbar">
+          <div class="tool-group" role="group" aria-label="Drawing tools">
+            <button data-tool="ping" type="button" class="tool-btn" aria-pressed="false" aria-label="Ping" title="Ping: point at a spot"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ping"/></svg><span>Ping</span></button>
+            <button data-tool="pen" type="button" class="tool-btn" aria-pressed="true" aria-label="Pen" title="Pen: drag to draw, click to ping"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg><span>Pen</span></button>
+            <button data-tool="circle" type="button" class="tool-btn" aria-pressed="false" aria-label="Circle" title="Circle: drag from the middle out"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-circle"/></svg><span>Circle</span></button>
+            <button data-tool="arrow" type="button" class="tool-btn" aria-pressed="false" aria-label="Arrow" title="Arrow: drag towards the target"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg><span>Arrow</span></button>
+          </div>
+          <div class="color-box">
+            <button id="btn-color" type="button" class="tool-btn" aria-expanded="false" aria-controls="colors" aria-label="Colour" title="Colour"><span class="swatch"></span><span>Colour</span></button>
+            <div id="colors" class="color-group" role="group" aria-label="Colour">
+              <button type="button" class="color-btn color-gold" data-color="#ffd83d" aria-pressed="true" aria-label="Gold" title="Gold"><span class="swatch"></span></button>
+              <button type="button" class="color-btn color-blue" data-color="#5fd6ff" aria-pressed="false" aria-label="Blue" title="Blue"><span class="swatch"></span></button>
+              <button type="button" class="color-btn color-rose" data-color="#ff7a6b" aria-pressed="false" aria-label="Coral" title="Coral"><span class="swatch"></span></button>
+              <button type="button" class="color-btn color-white" data-color="#ffffff" aria-pressed="false" aria-label="White" title="White"><span class="swatch"></span></button>
+            </div>
+          </div>
+          <div class="tool-group" role="group" aria-label="Marks">
+            <button id="btn-pin" type="button" class="tool-btn" aria-pressed="false" aria-label="Pin" title="Pin: new marks stay until you clear them"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg><span>Pin</span></button>
+            <button id="btn-undo" type="button" class="tool-btn" aria-label="Undo" title="Undo the last mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
+            <button id="btn-clear" type="button" class="tool-btn" aria-label="Clear" title="Clear all marks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear</span></button>
+          </div>
+        </div>
+
+        <form id="hint-form" class="hint-form">
+          <label class="sr-only" for="hint-input">Hint for the player</label>
+          <input id="hint-input" type="text" class="field hint-input" maxlength="200" placeholder="Write a hint" title="Put a button in [brackets] and a word to colour in *stars*" autocomplete="off">
+          <button id="btn-hint-top" type="button" class="tool-btn hint-top" aria-pressed="false" aria-label="Hint at top" title="Hint at top: show hints at the top of their screen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top"/></svg><span>Hint at top</span></button>
+          <button id="btn-send-hint" type="submit" class="btn primary hint-send">Send</button>
+        </form>
+      </footer>
+
+      <section id="stream-panel" class="panel" aria-label="Stream" hidden>
+        <div class="panel-header">
+          <h2 class="panel-title">Stream</h2>
+          <button id="btn-stream-close" type="button" class="icon-btn" aria-label="Close stream settings" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="panel-body">
+          <div id="stream-tools" class="group stream-tools" hidden>
+            <div class="actions">
+              <button type="button" class="btn" data-app="hide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off"/></svg>Hide tools</button>
+              <button type="button" class="btn" data-app="monitor" data-needs="monitors"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-swap"/></svg>Other monitor</button>
+              <button type="button" class="btn" data-app="restart" data-needs="streaming"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-repeat"/></svg>Restart stream</button>
+              <button type="button" class="btn danger" data-app="stop" data-needs="streaming"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"/></svg>Stop stream</button>
+            </div>
+            <p class="hint-text">Press Ctrl+Alt+D to bring hidden tools back, or click Navi by the clock.</p>
+          </div>
+          <div class="group">
+            <h3>Stream size</h3>
+            <p class="hint-text">Change this only if your marks land in the wrong place. It should match the resolution set in Moonlight.</p>
+            <label class="row" for="stream-preset"><span>Size</span>
+              <select id="stream-preset" class="field">
+                <option value="auto">Same as their screen</option>
+                <option value="1280x720">1280 × 720 (16:9)</option>
+                <option value="1920x1080">1920 × 1080 (16:9)</option>
+                <option value="1920x1200">1920 × 1200 (16:10)</option>
+                <option value="2560x1440">2560 × 1440 (16:9)</option>
+                <option value="3440x1440">3440 × 1440 (21:9)</option>
+                <option value="3840x2160">3840 × 2160 (16:9)</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <div id="stream-custom" class="stream-custom" hidden>
+              <input id="stream-w" type="number" class="field" min="160" max="7680" step="1" inputmode="numeric" aria-label="Width">
+              <span aria-hidden="true">×</span>
+              <input id="stream-h" type="number" class="field" min="120" max="4320" step="1" inputmode="numeric" aria-label="Height">
+              <button id="btn-stream-apply" type="button" class="btn">Apply</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside id="keys-panel" class="panel keys-picker" aria-label="Show a button" hidden>
+        <div class="panel-header">
+          <h2 class="panel-title">Show a button</h2>
+          <button id="btn-keys-close" type="button" class="icon-btn" aria-label="Close buttons" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="panel-body">
+          <label class="row" for="keys-device"><span>They are using</span>
+            <select id="keys-device" class="field">
+              <option value="pad">Xbox controller</option>
+              <option value="ps">PlayStation controller</option>
+              <option value="key">Keyboard and mouse</option>
+            </select>
+          </label>
+          <div id="keys-pick" class="keys-scroll"></div>
+          <p id="keys-note" class="hint-text"></p>
+          <button id="btn-combo" type="button" class="toggle" aria-pressed="false">Build a combo</button>
+        </div>
+      </aside>
+
+      <aside id="notes-panel" class="panel notes-panel" aria-label="Control notes" hidden>
+        <div class="panel-header">
+          <h2 class="panel-title">Notes</h2>
+          <span id="notes-dirty" class="dirty-badge" hidden>Not saved</span>
+          <button id="btn-notes-close" type="button" class="icon-btn" aria-label="Close notes" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="panel-body">
+          <div class="inline">
+            <label class="sr-only" for="game-select">Game</label>
+            <select id="game-select" class="field"></select>
+            <button id="btn-delete-game" type="button" class="icon-btn danger" aria-label="Delete this game" title="Delete this game"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg></button>
+          </div>
+          <button id="btn-show-card" type="button" class="toggle" aria-pressed="false">Show on their screen</button>
+          <ul id="notes-list" class="list notes-list"></ul>
+          <div class="group">
+            <h3>Add a game</h3>
+            <form id="add-game-form" class="inline">
+              <label class="sr-only" for="new-game-input">New game name</label>
+              <input id="new-game-input" type="text" class="field" maxlength="80" placeholder="Name of the game" autocomplete="off">
+              <button type="submit" class="btn">Add</button>
+            </form>
+            <label class="sr-only" for="pack-select">Ready-made controls</label>
+            <select id="pack-select" class="field"><option value="">Or pick ready-made controls</option></select>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-add-row" type="button" class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add a note</button>
+          <button id="btn-save-notes" type="button" class="btn primary">Save</button>
+        </div>
+      </aside>
+
+      <aside id="quests-panel" class="panel" aria-label="Quests" hidden>
+        <div class="panel-header">
+          <h2 class="panel-title">Quests</h2>
+          <button id="btn-quests-close" type="button" class="icon-btn" aria-label="Close quests" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="panel-body">
+          <button id="btn-show-quests" type="button" class="toggle" aria-pressed="false">Show on their screen</button>
+          <ul id="quests-list" class="list"></ul>
+          <form id="quest-form" class="inline">
+            <label class="sr-only" for="quest-input">New quest</label>
+            <input id="quest-input" type="text" class="field" maxlength="100" placeholder="Add a quest" autocomplete="off">
+            <button type="submit" class="btn">Add</button>
+          </form>
+        </div>
+      </aside>
+
+      <aside id="more-panel" class="panel" aria-label="More" hidden>
+        <div class="panel-header">
+          <h2 class="panel-title">More</h2>
+          <button id="btn-more-close" type="button" class="icon-btn" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="panel-body">
+          <div class="group">
+            <h3>Cheer</h3>
+            <div id="cheers" class="cheers"></div>
+          </div>
+
+          <div class="group">
+            <h3>Send a picture</h3>
+            <p class="hint-text">A map, a guide page or a photo. It shows for 12 seconds. With Pin on, it stays until you hide it.</p>
+            <div class="actions">
+              <label class="btn file-btn"><input id="picture-input" class="sr-only" type="file" accept="image/*"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-image"/></svg>Choose a picture</label>
+              <button id="btn-picture-hide" type="button" class="btn ghost">Hide it</button>
+            </div>
+          </div>
+
+          <div class="group">
+            <h3>Save this moment</h3>
+            <p id="journal-note" class="hint-text">Keeps their screen, drawings and all, in the journal on their PC.</p>
+            <form id="journal-form" class="inline">
+              <label class="sr-only" for="journal-input">Caption</label>
+              <input id="journal-input" type="text" class="field" maxlength="120" placeholder="Caption, if you like" autocomplete="off">
+              <button type="submit" class="btn">Save</button>
+            </form>
+          </div>
+
+          <div class="group">
+            <h3>Practice</h3>
+            <p class="hint-text">Press Practice on a note and Navi repeats it after 2, 5, 12 and 30 minutes. Each “Got it” makes it rarer.</p>
+            <ul id="teach-list" class="list"></ul>
+          </div>
+
+          <div class="group">
+            <h3>You</h3>
+            <label class="row" for="me-name"><span>Name</span><input id="me-name" type="text" class="field" maxlength="20" autocomplete="off" placeholder="Shown by your fairy"></label>
+            <label class="row" for="me-color"><span>Fairy colour</span><select id="me-color" class="field">
+              <option value="">Automatic</option><option value="blue">Blue</option><option value="gold">Gold</option>
+              <option value="rose">Rose</option><option value="green">Green</option><option value="violet">Violet</option>
+            </select></label>
+            <p id="helpers" class="hint-text"></p>
+          </div>
+
+          <div class="group">
+            <h3>On their PC</h3>
+            <label class="row" for="set-trail"><span>Fairy trail</span><select id="set-trail" class="field"><option value="sparks">Sparks</option><option value="stars">Stars</option><option value="none">None</option></select></label>
+            <label class="row" for="set-sound"><span>Hint sound</span><select id="set-sound" class="field"><option value="off">Off</option><option value="chime">Chime</option><option value="bell">Bell</option></select></label>
+            <button id="set-voice" type="button" class="toggle" aria-pressed="false">Read hints aloud</button>
+          </div>
+        </div>
+      </aside>
+
+      <div id="notices" class="notices">
+        <div id="help-banner" class="notice help-banner" role="alert" hidden>
+          <span class="help-text">They asked for help</span>
+          <button id="btn-help-dismiss" type="button" class="btn">Got it</button>
+        </div>
+        <div id="error-banner" class="notice error-banner" role="alert" hidden></div>
+        <div id="toast" class="notice" role="status" hidden></div>
       </div>
-      <label class="field-label" for="keys-device">They are using</label>
-      <select id="keys-device" class="input">
-        <option value="pad">Xbox controller</option>
-        <option value="ps">PlayStation controller</option>
-        <option value="key">Keyboard and mouse</option>
-      </select>
-      <button id="btn-combo" type="button" class="btn-toggle" aria-pressed="false">Build a combo</button>
-      <p class="panel-note">Tap one to light it up on their screen. Type a hint first to send words with it. Put a word in *stars* to colour it. In a combo, each tap adds a step to the hint; press Send when it’s ready.</p>
-      <div id="keys-pick" class="keys-scroll"></div>
-    </aside>
-
-    <aside id="notes-panel" class="notes-panel" aria-label="Control notes" hidden>
-      <div class="panel-header">
-        <h2 class="panel-title">Notes</h2>
-        <span id="notes-dirty" class="dirty-badge" hidden>Unsaved</span>
-        <button id="btn-notes-close" type="button" class="icon-btn" aria-label="Close notes">×</button>
-      </div>
-
-      <div class="notes-game-bar">
-        <label class="sr-only" for="game-select">Choose game</label>
-        <select id="game-select" class="input"></select>
-        <button id="btn-delete-game" type="button" class="btn-danger" aria-label="Delete game">Delete</button>
-      </div>
-
-      <form id="add-game-form" class="add-game-form">
-        <label class="sr-only" for="new-game-input">New game name</label>
-        <input id="new-game-input" type="text" class="input" maxlength="80" placeholder="Add game name…">
-        <button type="submit" class="btn-secondary">Add</button>
-      </form>
-
-      <label class="sr-only" for="pack-select">Ready-made controls</label>
-      <select id="pack-select" class="input"><option value="">Ready-made controls…</option></select>
-
-      <div class="card-toggle-row">
-        <button id="btn-show-card" type="button" class="btn-toggle" aria-pressed="false">Show on their screen</button>
-      </div>
-
-      <ul id="notes-list" class="notes-list"></ul>
-
-      <div class="notes-footer">
-        <button id="btn-add-row" type="button" class="btn-secondary">+ Row</button>
-        <button id="btn-save-notes" type="button" class="btn-primary">Save</button>
-      </div>
-    </aside>
-
-    <aside id="quests-panel" class="notes-panel" aria-label="Quests" hidden>
-      <div class="panel-header">
-        <h2 class="panel-title">Quests</h2>
-        <button id="btn-quests-close" type="button" class="icon-btn" aria-label="Close quests">×</button>
-      </div>
-      <form id="quest-form" class="add-game-form">
-        <label class="sr-only" for="quest-input">New quest</label>
-        <input id="quest-input" type="text" class="input" maxlength="100" placeholder="Find the boat">
-        <button type="submit" class="btn-primary">Add</button>
-      </form>
-      <button id="btn-show-quests" type="button" class="btn-toggle" aria-pressed="false">Show on their screen</button>
-      <ul id="quests-list" class="notes-list"></ul>
-    </aside>
-
-    <aside id="more-panel" class="notes-panel more-panel" aria-label="More" hidden>
-      <div class="panel-header">
-        <h2 class="panel-title">More</h2>
-        <button id="btn-more-close" type="button" class="icon-btn" aria-label="Close">×</button>
-      </div>
-
-      <h3>Cheer</h3>
-      <div id="cheers" class="cheers"></div>
-
-      <h3>Send a picture</h3>
-      <p class="panel-note">A map, a guide page or a photo. It shows for 12 seconds, or until you hide it if Pin is on.</p>
-      <div class="pair">
-        <label class="btn-primary file-btn"><input id="picture-input" class="sr-only" type="file" accept="image/*">Choose a picture</label>
-        <button id="btn-picture-hide" type="button" class="btn-secondary">Hide it</button>
-      </div>
-
-      <h3>Save this moment</h3>
-      <p id="journal-note" class="panel-note">Keeps their screen, drawings and all, in the journal on their PC.</p>
-      <form id="journal-form" class="add-game-form">
-        <label class="sr-only" for="journal-input">Caption</label>
-        <input id="journal-input" type="text" class="input" maxlength="120" placeholder="First boss down!">
-        <button type="submit" class="btn-primary">Save</button>
-      </form>
-
-      <h3>Practice</h3>
-      <p class="panel-note">Press Practice on a note, and Navi repeats it after 2, 5, 12 and 30 minutes. Each “Got it” makes it rarer.</p>
-      <ul id="teach-list" class="notes-list"></ul>
-
-      <h3>You</h3>
-      <div class="pair">
-        <label class="field-label">Name <input id="me-name" type="text" class="input" maxlength="20" autocomplete="off"></label>
-        <label class="field-label">Fairy <select id="me-color" class="input">
-          <option value="">Automatic</option><option value="blue">Blue</option><option value="gold">Gold</option>
-          <option value="rose">Rose</option><option value="green">Green</option><option value="violet">Violet</option>
-        </select></label>
-      </div>
-      <p id="helpers" class="panel-note"></p>
-
-      <h3>On their PC</h3>
-      <div class="pair">
-        <label class="field-label">Trail <select id="set-trail" class="input"><option value="sparks">Sparks</option><option value="stars">Stars</option><option value="none">None</option></select></label>
-        <label class="field-label">Sound <select id="set-sound" class="input"><option value="off">Off</option><option value="chime">Chime</option><option value="bell">Bell</option></select></label>
-      </div>
-      <button id="set-voice" type="button" class="btn-toggle" aria-pressed="false">Read hints aloud</button>
-    </aside>
+    </div>
 
     <div id="ring" class="ring" role="menu" aria-label="Tools" hidden><img src="/fairy.svg" alt=""></div>
-
-    <footer class="dock" aria-label="Guide controls">
-      <form id="hint-form" class="hint-form">
-        <label class="sr-only" for="hint-input">Hint for player</label>
-        <input id="hint-input" type="text" class="input hint-input" maxlength="200" placeholder="[X] strike the *crystal*" autocomplete="off">
-        <button id="btn-hint-top" type="button" class="btn-secondary hint-top" aria-pressed="false" title="Show hints at the top of their screen">Top</button>
-        <button id="btn-send-hint" type="submit" class="btn-primary hint-send">Send</button>
-      </form>
-
-      <div class="toolbar">
-        <div class="tool-group" role="group" aria-label="Drawing tools">
-          <button type="button" class="tool-btn" data-tool="ping" aria-pressed="false" aria-label="Ping tool">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="3.5" fill="currentColor" />
-              <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8" />
-            </svg>
-            <span>Ping</span>
-          </button>
-          <button type="button" class="tool-btn" data-tool="pen" aria-pressed="true" aria-label="Pen tool">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 20l4.2-1 9.8-9.8-3.2-3.2L5 15.8 4 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-            </svg>
-            <span>Pen</span>
-          </button>
-          <button type="button" class="tool-btn" data-tool="circle" aria-pressed="false" aria-label="Circle tool">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2" />
-            </svg>
-            <span>Circle</span>
-          </button>
-          <button type="button" class="tool-btn" data-tool="arrow" aria-pressed="false" aria-label="Arrow tool">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 19L19 5M19 5h-7M19 5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span>Arrow</span>
-          </button>
-          <button id="btn-pin" type="button" class="tool-btn" aria-pressed="false" aria-label="Pin strokes">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 17v4M8 4h8l-1 6 3 4H6l3-4-1-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
-            </svg>
-            <span>Pin</span>
-          </button>
-          <button id="btn-undo" type="button" class="tool-btn" aria-label="Undo last stroke">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span>Undo</span>
-          </button>
-          <button id="btn-clear" type="button" class="tool-btn tool-danger" aria-label="Clear all strokes">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            </svg>
-            <span>Clear</span>
-          </button>
-        </div>
-
-        <div class="color-group" role="group" aria-label="Stroke color">
-          <button type="button" class="color-btn color-gold" data-color="#ffd83d" aria-pressed="true" aria-label="Gold"><span class="swatch"></span></button>
-          <button type="button" class="color-btn color-blue" data-color="#5fd6ff" aria-pressed="false" aria-label="Blue"><span class="swatch"></span></button>
-          <button type="button" class="color-btn color-rose" data-color="#ff7a6b" aria-pressed="false" aria-label="Coral"><span class="swatch"></span></button>
-          <button type="button" class="color-btn color-white" data-color="#ffffff" aria-pressed="false" aria-label="White"><span class="swatch"></span></button>
-        </div>
-      </div>
-    </footer>
   </div>
 
-  <template id="icon-button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 6c0 5-3 6-5 3H7c-2 3-5 2-5-3a5 5 0 0 1 5-6zM8 10v4M6 12h4M16 12h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></template>
-  <template id="icon-notes"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4c-3 0-3 4 0 4h2v12h11c3 0 3-4 0-4V4zM12 8h4M12 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></template>
   <script src="/navi.js"></script>
   <script src="/keys.js"></script>
   <script src="/packs.js"></script>

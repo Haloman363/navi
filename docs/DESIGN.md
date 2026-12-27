@@ -25,6 +25,14 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
   picture comes from the Moonlight window only, never the whole desktop, unless the helper picks that on Wayland.
 - **Safe mode** (`settings.safe`, on by default) looks at the list of running programs at start and every 10 s. While a
   known anti-cheat runs, the overlay window is destroyed, shortcuts are released, and the server acts as if paused.
+- **One app, two roles.** The first start asks who you are and keeps the answer in `role.json`. The helper's side runs no
+  server. `guide.json` holds the PC it is paired with.
+- **Moonlight is started, not embedded.** Navi runs the installed Moonlight through its command line (`list`, `stream`),
+  waits for the first video packet in its log, then opens the drawing window over it. Closing either closes the other.
+  It never sends `quit`, because the game belongs to the player.
+- **X11 on Linux.** Only an X11 window can stay above others, so under Wayland Navi starts itself again with
+  `--ozone-platform=x11`. An active fullscreen window still ranks higher, so the drawing window takes the focus.
+- **Own pairing.** Moonlight's pairing is private to Moonlight and Sunshine, and gives no way to share it.
 - **The player is in charge.** The player can pause Navi at any time. While paused, nothing is drawn and no
   screen image is sent.
 
@@ -33,7 +41,11 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 | Path | Role |
 |---|---|
 | `src/server.js` | HTTP static files, WebSocket, validation, notes storage. No Electron imports. |
-| `src/main.js` | Electron: overlay window, tray, hotkeys, screen capture, pairing window, guide mode. |
+| `src/main.js` | Electron: overlay window, tray, hotkeys, screen capture, Navi's window for both roles, and the drawing window. |
+| `src/home.html`, `home.js`, `home.css`, `home-preload.js` | Navi's window: "Who are you?", then pages for the player or the helper. `main.js` holds its state. |
+| `src/find.js` | The helper's side of pairing. |
+| `src/moonlight.js` | Finds, starts and stops the installed Moonlight. |
+| `src/guide-preload.js` | The few app buttons the drawing page gets: hide, other monitor, restart, stop. |
 | `public/navi.js` | Shared browser code: connection, coordinate mapping, drawing. |
 | `public/guide.html`, `guide.js` | Guide page, for a phone or as the window over Moonlight. |
 | `public/keys.js`, `keys.css` | Finds button names in a hint and draws a controller or keyboard with them lit. |
@@ -42,7 +54,8 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 | `src/capture.js`, `capture.html` | Second-screen mode: pictures of the Moonlight window on the helper's PC. |
 | `public/player.html`, `player.css` | Second-screen mode: the player's page. Runs `overlay.js`. |
 | `src/journal.js` | Saves screenshots with captions, and the page that shows them. |
-| `public/theme.css`, `fairy.svg`, `frame.svg`, `fonts/` | The look shared by overlay, guide and website. |
+| `public/ui.css` | The look of the app itself: Navi's window, the drawing tools and the phone pages. Inter, neutral surfaces, one green accent. |
+| `public/theme.css`, `fairy.svg`, `frame.svg`, `fonts/` | The look of what appears in the game, and of the website. |
 | `public/overlay.html`, `overlay.js` | What the player sees. |
 | `test/*.test.js` | `node --test`. |
 
@@ -57,6 +70,8 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 - `setBlocked(name or null)` turns safe mode on or off; option `secondScreen` says which mode this is
 - `keepMoment()` saves the screen to the journal through `saveMoment({text, game})`, which resolves to true or false
 - `setScreen({w,h})`
+- `guides` is the list of connected guides, as in `guideList`; event `state` follows every change clients are told of
+- `openPairing()` returns a new 6-digit code, `closePairing()` ends it; event `pairing` is `paired`, `locked` or `expired`
 - event `visible` (bool): the overlay has or does not have something to show
 
 `getFrame()` is async and returns a JPEG Buffer, or null if capture is unavailable. `port: 0` picks a free port.
@@ -65,7 +80,13 @@ If `token` is omitted it is loaded from `dataDir/token`, or created there (32 he
 ## HTTP
 
 `GET /` serves guide.html, `GET /overlay` serves overlay.html, `GET /player` serves player.html, other paths serve files inside `public/` only.
-No secret or screen data is ever available over plain HTTP routes. The pairing link is `http://<ip>:<port>/#<token>`;
+
+`GET /pair` answers 404 unless the player's Helpers page is on show. Without a code it returns `{app:'navi', name}`, which is
+how helpers find the PC: they try port 47800 on the 254 addresses next to their own. With the right code in the
+`X-Navi-Code` header it also returns `token`. A code works once, for 10 minutes, and stops after five wrong tries.
+The header makes browsers refuse such requests from other websites.
+
+No other secret or screen data is available over plain HTTP routes. The pairing link is `http://<ip>:<port>/#<token>`;
 the fragment is never sent in an HTTP request.
 
 ## WebSocket `/ws`
