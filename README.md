@@ -51,7 +51,7 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 
 **On the player's PC**, the one running Sunshine:
 
-1. [Download](https://github.com/Haloman363/navi/releases) and start Navi. Choose **I'm playing**. A short introduction
+1. [Download](https://github.com/Haloman363/navi/releases) and start Navi. Choose **I am playing**. A short introduction
    shows a 6-digit code, or a QR code for a phone.
 2. If the firewall asks, allow Navi on **private** networks.
 3. Set the game to **borderless** or **windowed**. Nothing can draw over exclusive fullscreen.
@@ -59,7 +59,7 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 **As the guide**, choose one:
 
 - **Phone or tablet:** scan the QR code.
-- **PC:** start Navi there too, and choose **I'm helping**. Pick the player's PC, type the code, and press
+- **PC:** start Navi there too, and choose **I am supporting**. Pick the player's PC, type the code, and press
   **Watch and draw**. Navi starts Moonlight and puts the drawing tools over it. You need the code only the first time: the player's PC then trusts
   yours, even when its address changes.
 

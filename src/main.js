@@ -273,6 +273,8 @@ function runHome() {
   const isPaired = () => Boolean(parsePairingLink(saved.link));
   let page = isPaired() ? 'watch' : 'connection';
   let touring = !isPaired() && !wasWelcomed('helper');
+  // Whoever has not had the introduction gets it from the start, even if an older Navi knows their role.
+  if (guideFlagIdx === -1 && (role === 'helper' ? touring : true)) role = undefined;
   let update = null; // { version, install }
 
   function state() {
@@ -1180,7 +1182,7 @@ function runHostMode(firstTime) {
 if (wrongDisplay) {
   startAgain([...process.argv.slice(1), '--ozone-platform=x11']);
   app.exit(0);
-} else if (isSecond || (guideFlagIdx === -1 && readJson('role.json').role === 'player')) {
+} else if (isSecond || (guideFlagIdx === -1 && readJson('role.json').role === 'player' && wasWelcomed('player'))) {
   runHostMode();
 } else {
   runHome();

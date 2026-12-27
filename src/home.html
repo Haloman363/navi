@@ -19,9 +19,8 @@
   </svg>
 
   <main id="choose" hidden>
-    <img src="../public/fairy.svg" width="60" height="60" alt="">
-    <h1>Welcome to Navi</h1>
-    <p class="lead">Play your game, and someone you know points the way on your screen.<br>Who is using this PC?</p>
+    <div class="hello"><img src="../public/fairy.svg" width="44" height="44" alt="">Navi</div>
+    <h1>Are you playing or supporting?</h1>
     <div class="roles">
       <button type="button" class="role" data-role="player">
         <svg viewBox="0 0 240 130" aria-hidden="true">
@@ -32,7 +31,7 @@
           <circle class="line" cx="105" cy="79" r="8"/><circle class="line" cx="135" cy="79" r="8"/>
           <path class="mark" d="M176 34l9-10M185 42l13-5M165 28l3-13"/>
         </svg>
-        <b>I'm playing</b><span>I would like some help. Their drawings appear on my screen.</span>
+        <b>I am playing</b><span>Someone helps me from their PC or phone.</span>
       </button>
       <button type="button" class="role" data-role="helper">
         <svg viewBox="0 0 240 130" aria-hidden="true">
@@ -43,11 +42,10 @@
           <path class="mark" d="M155 34c12 5 14 20 5 29-9 8-25 7-31-3-7-12 1-26 15-28 9-1 17 2 21 8"/>
           <path class="pointer" d="M163 47l26 11-11 4-5 11z"/>
         </svg>
-        <b>I'm helping</b><span>I watch someone else play, and draw on their screen.</span>
+        <b>I am supporting</b><span>I help someone else with their game.</span>
       </button>
     </div>
-    <p id="choose-later" class="hint-text">You can change this at any time.</p>
-    <p class="hint-text">Version <span class="version"></span></p>
+    <p class="hint-text"><span id="choose-later">You can switch at any time. </span>Version <span class="version"></span></p>
     <button type="button" id="choose-back" class="btn" hidden>Go back</button>
   </main>
 
@@ -96,7 +94,7 @@
       <article data-tour="helper">
         <svg viewBox="0 0 240 130" aria-hidden="true"><circle class="glow" cx="120" cy="62" r="56"/><rect class="body" x="52" y="16" width="136" height="84" rx="9"/><path class="line" d="M104 116h32M120 101v14"/><path class="mark" d="M78 48v20M88 48h12v10H88v10h12M112 48v20M130 48v20M142 48h12v20h-12zM166 48v20"/></svg>
         <h1 tabindex="-1">Start on their PC</h1>
-        <p>Open Navi there and choose <b>I'm playing</b>. It shows six numbers. You need them only the first time.</p>
+        <p>Open Navi there and choose <b>I am playing</b>. It shows six numbers. You need them only the first time.</p>
         <p class="hint-text">Navi goes on both PCs. To see their game smoothly, you also need Moonlight here and Sunshine there.</p>
       </article>
       <article data-tour="helper">
@@ -203,7 +201,7 @@
         <form id="pair" class="card">
           <fieldset>
             <legend>1. Choose their PC</legend>
-            <p class="hint-text">Ask them to open Navi and choose <b>I'm playing</b>. A 6-digit code appears there.</p>
+            <p class="hint-text">Ask them to open Navi and choose <b>I am playing</b>. A 6-digit code appears there.</p>
             <div id="players"></div>
             <div class="looking"><p id="looking" class="hint-text" role="status"></p><button type="button" id="again" class="btn ghost">Look again</button></div>
             <details id="manual">
@@ -233,7 +231,7 @@
         <div id="code-card" class="card split" data-for="player">
           <div>
             <h2>Helper on a PC</h2>
-            <p id="code-words">On their PC, open Navi, choose <b>I'm helping</b> and type this code.</p>
+            <p id="code-words">On their PC, open Navi, choose <b>I am supporting</b> and type this code.</p>
             <p id="code-after" hidden></p>
             <p class="meta">Address <span class="host"></span></p>
           </div>
@@ -288,9 +286,9 @@
         </div>
 
         <div class="card rows">
-          <div class="row" data-for="helper"><div><b>I'm helping</b><small>You watch someone play and draw on their screen.</small></div><button type="button" class="btn" data-role="player">I'm playing instead</button></div>
-          <div class="row" data-for="player"><div><b>I'm playing</b><small>Your helper draws on this screen.</small></div><button type="button" class="btn" data-role="helper">I'm helping instead</button></div>
-          <div class="row" data-for="second"><div><b>I'm helping, from this PC</b><small>To draw on their own screen instead, connect to Navi on their PC.</small></div><button type="button" class="btn" data-role="helper">Connect to their PC</button></div>
+          <div class="row" data-for="helper"><div><b>I am supporting</b><small>You watch someone play and draw on their screen.</small></div><button type="button" class="btn" data-role="player">I am playing instead</button></div>
+          <div class="row" data-for="player"><div><b>I am playing</b><small>Your helper draws on this screen.</small></div><button type="button" class="btn" data-role="helper">I am supporting instead</button></div>
+          <div class="row" data-for="second"><div><b>I am supporting, from this PC</b><small>To draw on their own screen instead, connect to Navi on their PC.</small></div><button type="button" class="btn" data-role="helper">Connect to their PC</button></div>
           <div class="row" data-for="helper"><div><b>Moonlight</b><small id="moonlight-path">Looking for it…</small></div><div class="buttons"><button type="button" class="btn" id="moonlight-change" data-action="locate">Change</button><button type="button" class="btn" id="moonlight-open" data-action="moonlight">Open</button></div></div>
           <div class="row" data-for="player second"><div><b>Adventure journal</b><small>The moments you saved, with pictures.</small></div><button type="button" class="btn" data-action="journal">Open</button></div>
           <div class="row" data-for="player helper"><div><b>Introduction</b><small>The few pages you saw the first time.</small></div><button type="button" class="btn" id="tour-again">Show it again</button></div>

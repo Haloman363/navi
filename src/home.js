@@ -41,7 +41,7 @@ function render(next) {
     kind = nextKind;
     for (const el of $$('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(kind);
   }
-  setText('#who', kind === 'player' ? "I'm playing" : "I'm helping");
+  setText('#who', kind === 'player' ? "I am playing" : "I am supporting");
   renderTour();
   const moved = page !== state.page;
   page = state.page;
@@ -148,7 +148,10 @@ $('#tour-back').addEventListener('click', () => {
   showStep();
 });
 $('#tour-skip').addEventListener('click', () => call('tour', false));
-$('#tour-again').addEventListener('click', () => call('tour', true));
+$('#tour-again').addEventListener('click', () => {
+  switching = true; // the introduction starts with the question
+  call('tour', true);
+});
 $('#tour-phone').addEventListener('click', async () => {
   byPhone = !byPhone;
   renderTour();
@@ -165,6 +168,7 @@ $('#who-switch').addEventListener('click', () => {
 });
 $('#choose-back').addEventListener('click', () => {
   switching = false;
+  if (state.tour) call('tour', false);
   render(state);
 });
 
