@@ -44,6 +44,7 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 | `src/main.js` | Electron: overlay window, tray, hotkeys, screen capture, Navi's window for both roles, and the drawing window. |
 | `src/home.html`, `home.js`, `home.css`, `home-preload.js` | Navi's window: "Who are you?", then pages for the player or the helper. `main.js` holds its state. |
 | `src/find.js` | The helper's side of pairing. |
+| `src/game.js` | Notices which game is in front and full screen: a small PowerShell loop on Windows, `xprop` on Linux. |
 | `src/moonlight.js` | Finds, starts and stops the installed Moonlight. |
 | `src/guide-preload.js` | The few app buttons the drawing page gets: hide, other monitor, restart, stop. |
 | `public/navi.js` | Shared browser code: connection, coordinate mapping, drawing. |
@@ -114,7 +115,9 @@ Client to server:
 | `{t:'notes.save', game, items:[{key,text}]}`, `{t:'notes.delete', game}` | Edit notes. game 1..80 chars, up to 60 items, key max 40, text max 300 |
 | `{t:'cheer', text}` | Sparkles with a few words, max 40 |
 | `{t:'picture', jpeg, keep}`, `{t:'picture.hide'}` | Base64 JPEG, sent to overlays only. Shown 12 s, or until hidden with `keep` |
-| `{t:'quests', show, items:[{text,done}]}` | Replace the quest list. Up to 30, text max 100 |
+| `{t:'quests', game, show, items:[{text,done}]}` | Replace a game's quest list; without `game`, the current one's. Up to 30, text max 100 |
+| `{t:'game', game}` | Choose the current game, `''` for none. Navi remembers it for the program that is in front |
+| `{t:'layout', item, place:{x,y,size}\|null, done}` | Move `hint`, `card`, `quests` or `picture`: its middle, and size 0.5 to 2.5. `null` puts it back. Saved with `done`, else only shown |
 | `{t:'teach', text}`, `{t:'teach.stop', text}` | Say it now, then again after 2, 5, 12 and 30 minutes. Up to 10 at a time, in memory only |
 | `{t:'me', name, color}` | Guide's name, max 20, and fairy colour or `null` for automatic |
 | `{t:'settings', color, trail, sound, voice}` | Any subset. Guides cannot change `pad`, `updates`, `safe` or `second` |
@@ -122,6 +125,7 @@ Client to server:
 | `{t:'reply', kind}`, `{t:'pause', on}` | Overlay role only: the player's answer, and their Pause button |
 | `{t:'frame'}` | Ask for one screen image; at most one outstanding per client |
 | `{t:'visible', on}` | Overlay role only |
+| `{t:'boxes', boxes:{item:[x,y,w,h]}}` | Overlay role only: where things are now. Passed on to guides, for the Move tool |
 
 `id` is 1..64 chars, `color` is `#rrggbb`. Only role `guide` may send anything other than `visible`, `reply` and `pause`, plus `frame` in second-screen mode.
 
@@ -129,7 +133,7 @@ Server to client:
 
 | Message | Meaning |
 |---|---|
-| `{t:'state', paused, blocked, secondScreen, card, hintTop, notes:{game:[{key,text}]}, quests, settings, teaching:[{text,left}], screen:{w,h}, guides, guideList:[{id,name,color}]}` | After hello and after every change |
+| `{t:'state', paused, blocked, secondScreen, card, hintTop, layout, notes:{game:[{key,text}]}, game, games:[name], quests, settings, teaching:[{text,left}], screen:{w,h}, guides, guideList:[{id,name,color}]}` | After hello and after every change |
 | `stroke`, `remove`, `clear`, `say`, `cheer` | Relayed to every other authenticated client. All but `remove` and `clear` carry `by`, the guide's id |
 | `{t:'reply', kind}` | The player's answer, to everyone |
 | `{t:'saved', ok}` | A moment was, or could not be, saved to the journal |
@@ -155,6 +159,11 @@ Plain script defining `Navi` on `globalThis`, also `module.exports` when present
 
 ## Behaviour
 
+- Over a stream, the helper's own mark shows only while drawing; after that the real one is in the picture.
+- When Navi did not open the stream, the helper drags a frame onto the picture once, so that marks land where they should.
+- Control cuts the tool window down to its bar (`setShape`), so the mouse and keyboard reach Moonlight. Navi itself sends no
+  input. On KDE a full-screen Moonlight covers the bar after the first click; Ctrl+Alt+D or the tray brings it back.
+- A new game in front, seen twice in a row, brings its notes and quests. The helper's own choice stays until the next one.
 - Tap pings, drag draws. Unpinned strokes fade out over the last second of a 5 s life, counted from their latest
   update. Pinned strokes stay until removed or cleared.
 - Hints stay for 8 s. Sound and spoken hints are off until someone turns them on.

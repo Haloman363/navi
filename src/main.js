@@ -23,6 +23,7 @@ const { createServer, CHOICES } = require('./server');
 const { addToJournal } = require('./journal');
 const { checkAntiCheat } = require('./anticheat');
 const { createCapture } = require('./capture');
+const { watchGame } = require('./game');
 const { findPlayers, findTrusted, lanAddresses, pair } = require('./find');
 const { cleanEnv, findMoonlight, listApps, startStream } = require('./moonlight');
 
@@ -299,6 +300,7 @@ function runHome() {
   let error = '';
   let homeWin = null;
   let guideWin = null;
+  let controlling = false; // their PC, with the helper's own mouse
   let becomingPlayer = false;
   let tray = null;
   let stream = null; // the Moonlight that Navi started
@@ -458,6 +460,7 @@ function runHome() {
       },
     });
     guideWin = win;
+    controlling = false;
     if (over) win.setAlwaysOnTop(true, 'screen-saver');
     updateTray();
     blockExternalNavigation(win, parsed.origin);
@@ -502,7 +505,8 @@ function runHome() {
     try {
       const ok = globalShortcut.register('CommandOrControl+Alt+D', () => {
         if (win.isDestroyed()) return;
-        if (win.isVisible()) win.hide();
+        if (controlling) showAgain();
+        else if (win.isVisible()) win.hide();
         else win.show();
       });
       if (!ok) console.warn('Could not register global shortcut Ctrl+Alt+D');
@@ -548,6 +552,21 @@ function runHome() {
     stream = mine;
     sendState();
     return {};
+  }
+
+  // While the helper controls their PC, the window is cut down to its bar, and Moonlight gets the mouse everywhere else.
+  function control(parts) {
+    if (!guideWin) return;
+    const numbers = (p) => p && ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(p[k]) && Math.abs(p[k]) < 20000);
+    const shape = (Array.isArray(parts) ? parts : []).filter(numbers).slice(0, 10)
+      .map((p) => ({ x: Math.floor(p.x), y: Math.floor(p.y), width: Math.ceil(p.width), height: Math.ceil(p.height) }));
+    guideWin.setShape(shape);
+    if (controlling && !shape.length) {
+      guideWin.show();
+      guideWin.moveTop();
+      guideWin.focus();
+    }
+    controlling = shape.length > 0;
   }
 
   // From the buttons on the drawing page
@@ -724,8 +743,14 @@ function runHome() {
     if (!becomingPlayer) app.quit();
   };
   const showAgain = () => {
-    if (guideWin && !guideWin.isDestroyed()) guideWin.show();
-    else showHome();
+    if (!guideWin || guideWin.isDestroyed()) {
+      showHome();
+    } else if (controlling) {
+      control(null);
+      guideWin.webContents.send('draw');
+    } else {
+      guideWin.show();
+    }
   };
 
   app.on('window-all-closed', quit);
@@ -738,6 +763,9 @@ function runHome() {
   app.whenReady().then(() => {
     ipcMain.on('tools', (event, action) => {
       if (guideWin && event.sender === guideWin.webContents && Object.hasOwn(tools, action)) tools[action]();
+    });
+    ipcMain.on('control', (event, parts) => {
+      if (guideWin && event.sender === guideWin.webContents) control(parts);
     });
     checkForUpdates((found) => {
       update = found;
@@ -802,6 +830,12 @@ function runHostMode(firstTime) {
   let looking = false;
   let clearChecks = 0;
   let safeName = null;
+  let stopWatching = null;
+  function followGame(on) {
+    if (stopWatching) stopWatching();
+    stopWatching = on ? watchGame((game) => server && server.setSeenGame(game)) : null;
+  }
+
   async function lookForAntiCheat() {
     if (looking || !server) return;
     looking = true;
@@ -814,10 +848,12 @@ function runHostMode(firstTime) {
     server.setBlocked(found);
     if (found) {
       globalShortcut.unregisterAll();
+      followGame(false);
       if (overlay) overlay.destroy();
     } else {
       createOverlay();
       registerShortcuts();
+      followGame(true);
     }
     updateTrayMenu();
   }
@@ -1154,6 +1190,7 @@ function runHostMode(firstTime) {
     if (shuttingDown || !server) return;
     event.preventDefault();
     shuttingDown = true;
+    followGame(false);
     globalShortcut.unregisterAll();
     const s = server;
     server = null;
@@ -1206,6 +1243,7 @@ function runHostMode(firstTime) {
       if (!safeName) {
         createOverlay();
         registerShortcuts();
+        followGame(true);
       }
       setInterval(lookForAntiCheat, 10000);
     }

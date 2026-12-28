@@ -7,6 +7,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { WebSocket, WebSocketServer } = require('ws');
+const { PACKS } = require('../public/packs');
 
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const MAX_PAYLOAD = 1024 * 1024; // a picture; everything else is far smaller
@@ -104,6 +105,52 @@ function validateQuests(q) {
     items.push({ text: it.text, done: it.done });
   }
   return { show: q.show, items };
+}
+
+// The quests of each game: { show, games: { name: items } }. Before 0.7.0 there was one list, kept under ''.
+function loadQuests(dataDir) {
+  const saved = loadJson(dataDir, 'quests.json');
+  const out = { show: false, games: Object.create(null) };
+  if (!isPlainObject(saved)) return out;
+  out.show = saved.show === true;
+  const games = isPlainObject(saved.games) ? saved.games : { '': saved.items };
+  for (const game of Object.keys(games)) {
+    const list = validateQuests({ show: true, items: games[game] });
+    if (list && list.items.length && (game === '' || isGameName(game))) out.games[game] = list.items;
+  }
+  return out;
+}
+
+// Which game is on, and what the helper called the programs Navi saw: { current, names: { program: name } }
+function loadGames(dataDir) {
+  const saved = loadJson(dataDir, 'games.json');
+  const names = Object.create(null);
+  if (!isPlainObject(saved)) return { current: '', names };
+  if (isPlainObject(saved.names)) {
+    for (const id of Object.keys(saved.names)) if (isGameName(saved.names[id])) names[id] = saved.names[id];
+  }
+  return { current: isGameName(saved.current) ? saved.current : '', names };
+}
+
+const sameGame = (a, b) => plainName(a) === plainName(b);
+const plainName = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+// Where the helper put the things on the player's screen: { item: { x, y, size } }, x and y of the middle.
+const ITEMS = ['hint', 'card', 'quests', 'picture'];
+function validatePlace(p) {
+  if (!isPlainObject(p) || !isFiniteUnit(p.x) || !isFiniteUnit(p.y)) return null;
+  if (typeof p.size !== 'number' || !(p.size >= 0.5 && p.size <= 2.5)) return null;
+  return { x: p.x, y: p.y, size: p.size };
+}
+function loadLayout(dataDir) {
+  const saved = loadJson(dataDir, 'layout.json');
+  const out = {};
+  if (!isPlainObject(saved)) return out;
+  for (const item of ITEMS) {
+    const place = validatePlace(saved[item]);
+    if (place) out[item] = place;
+  }
+  return out;
 }
 
 // Keeps only known settings with allowed values.
@@ -331,7 +378,12 @@ function createServer({
   let blocked = null; // name of the anti-cheat that made Navi step aside
   let card = null;
   let hintTop = false;
-  let quests = validateQuests(loadJson(dataDir, 'quests.json')) || { show: false, items: [] };
+  let followCard = false; // the notes stay on show when the game changes
+  const quests = loadQuests(dataDir);
+  const games = loadGames(dataDir);
+  let seenGame = ''; // the program that is on, as main.js reported it
+  const layout = loadLayout(dataDir);
+  let boxes = {}; // where things are on the player's screen right now, as the overlay measured them
   let settings = { ...DEFAULT_SETTINGS, ...pickSettings(loadJson(dataDir, 'settings.json')) };
   let teaching = []; // { text, by, step, due }
   let lastSaid = { text: '', at: 0 };
@@ -401,8 +453,11 @@ function createServer({
       secondScreen,
       card,
       hintTop,
+      layout,
       notes,
-      quests,
+      game: games.current,
+      games: [...new Set([...Object.keys(notes), ...Object.keys(quests.games)])].filter(Boolean),
+      quests: { show: quests.show, items: quests.games[games.current] || [] },
       settings,
       teaching: teaching.map((e) => ({ text: e.text, left: teachGaps.length - e.step })),
       screen: screenSize,
@@ -417,6 +472,15 @@ function createServer({
       sendJson(c, payload);
     }
     emitter.emit('state');
+  }
+
+  // Its own notes and quests come with it.
+  function setGame(name) {
+    if (name === games.current) return;
+    games.current = name;
+    saveJson(dataDir, 'games.json', games);
+    if (followCard) card = hasOwn.call(notes, name) ? name : null;
+    broadcastState();
   }
 
   function relay(sender, obj) {
@@ -713,6 +777,7 @@ function createServer({
         lastGuideAt = Date.now();
         broadcastState();
       } else if (client.role === 'overlay' && overlayCount() === 0) {
+        boxes = {};
         setVisible(false);
       }
     });
@@ -750,6 +815,7 @@ function createServer({
         clients.add(client);
         if (client.role === 'guide') {
           broadcastState();
+          if (Object.keys(boxes).length) sendJson(client, { t: 'boxes', boxes });
         } else {
           sendJson(client, stateMessage());
         }
@@ -765,6 +831,13 @@ function createServer({
           emitter.setPaused(msg.on);
         } else if (msg.t === 'frame' && secondScreen) {
           handleFrame(client);
+        } else if (msg.t === 'boxes' && isPlainObject(msg.boxes)) {
+          boxes = {};
+          for (const item of ITEMS) {
+            const box = msg.boxes[item];
+            if (Array.isArray(box) && box.length === 4 && box.every(isFiniteUnit)) boxes[item] = box;
+          }
+          for (const c of clients) if (c.role === 'guide') sendJson(c, { t: 'boxes', boxes });
         }
         return;
       }
@@ -822,10 +895,35 @@ function createServer({
         }
         case 'quests': {
           const next = validateQuests(msg);
-          if (!next) return;
-          quests = next;
+          // The helper names the game, so a list never lands on a game that has just started.
+          const game = msg.game === undefined ? games.current : msg.game;
+          if (!next || (game !== '' && !isGameName(game))) return;
+          quests.show = next.show;
+          if (next.items.length) quests.games[game] = next.items;
+          else delete quests.games[game];
           saveJson(dataDir, 'quests.json', quests);
           broadcastState();
+          break;
+        }
+        case 'game': {
+          if (msg.game !== '' && !isGameName(msg.game)) return;
+          if (seenGame && msg.game) games.names[seenGame] = msg.game; // right from now on
+          if (msg.game === games.current) saveJson(dataDir, 'games.json', games);
+          else setGame(msg.game);
+          break;
+        }
+        case 'layout': {
+          const place = msg.place === null ? null : validatePlace(msg.place);
+          if (!ITEMS.includes(msg.item) || (!place && msg.place !== null)) return;
+          if (place) layout[msg.item] = place;
+          else delete layout[msg.item];
+          if (msg.done === true) {
+            saveJson(dataDir, 'layout.json', layout);
+            broadcastState();
+          } else {
+            // While dragging, only the screen itself needs to know.
+            for (const c of clients) if (c.role === 'overlay') sendJson(c, { t: 'layout', layout });
+          }
           break;
         }
         case 'settings': {
@@ -845,6 +943,7 @@ function createServer({
           break;
         }
         case 'card': {
+          followCard = msg.game !== null;
           if (msg.game === null) {
             if (card !== null) {
               card = null;
@@ -861,6 +960,8 @@ function createServer({
         case 'hintTop': {
           if (typeof msg.on === 'boolean' && msg.on !== hintTop) {
             hintTop = msg.on;
+            delete layout.hint; // top or bottom, not where it was dragged
+            saveJson(dataDir, 'layout.json', layout);
             broadcastState();
           }
           break;
@@ -927,6 +1028,17 @@ function createServer({
       sendJson(c, { t: 'say', text: 'Your helper says *hello*', by: 0 });
     }
     return true;
+  };
+  // The game in front, from game.js. A new one brings its notes and quests; the helper's own choice stays until then.
+  emitter.setSeenGame = function setSeenGame({ id, title }) {
+    if (closed() || id === seenGame) return;
+    seenGame = id;
+    if (!hasOwn.call(games.names, id)) {
+      const known = [...Object.keys(notes), ...Object.keys(quests.games), ...PACKS.map((p) => p.game)];
+      games.names[id] = known.find((name) => name && sameGame(name, title)) || title;
+      saveJson(dataDir, 'games.json', games);
+    }
+    setGame(games.names[id]);
   };
   emitter.setSettings = (next) => setSettings(next);
   emitter.reply = reply;

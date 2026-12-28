@@ -64,6 +64,7 @@ function streamArgs(host, app, { size, rate } = {}) {
     'stream', host, app,
     '--display-mode', 'borderless',
     '--capture-system-keys', 'never', // or Navi's own shortcut would go to the player
+    '--absolute-mouse', // in Control, the pointer can still leave for the drawing tools
     '--no-mute-on-focus-loss', // the drawing tools have the focus
     '--no-quit-after', // the game belongs to the player
     ...(size && SIZES.includes(size) ? ['--resolution', size] : []),

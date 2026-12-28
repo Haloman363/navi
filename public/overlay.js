@@ -31,6 +31,7 @@
   var settings = {};
   var guides = [];
   var quests = null;
+  var questGame = '';
   var fairies = new Map(); // one for each guide, and 0 for a guide who has left
   var hintBy = 0;
   var lastHint = null;
@@ -90,11 +91,49 @@
     canvas.height = Math.max(1, Math.round(viewH * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     renderFrame(performance.now());
-    if (second) moveFairy();
+    if (second) moveFairy(); else applyLayout();
   }
 
   function hasCard() {
     return Boolean(!paused && cardGame && Array.isArray(notes[cardGame]) && notes[cardGame].length > 0);
+  }
+
+  // The helper can put these elsewhere and make them bigger or smaller.
+  var ITEMS = { hint: hintEl, card: cardEl, quests: questsEl, picture: pictureEl };
+  var layout = {};
+  var toldBoxes = '';
+
+  function applyLayout() {
+    if (second) return;
+    Object.keys(ITEMS).forEach(function (name) {
+      var el = ITEMS[name], place = layout[name], css = el.style;
+      if (!place) {
+        css.left = css.top = css.right = css.bottom = css.transform = '';
+        return;
+      }
+      css.right = css.bottom = 'auto';
+      var w = el.offsetWidth || 1, h = el.offsetHeight || 1;
+      // All of it stays on the screen, also when the list grows.
+      var size = Math.min(place.size, viewW * 0.98 / w, viewH * 0.98 / h);
+      var keep = function (at, room, len) { return Math.max(len / 2, Math.min(room - len / 2, at * room)); };
+      css.left = keep(place.x, viewW, w * size) + 'px';
+      css.top = keep(place.y, viewH, h * size) + 'px';
+      css.transform = 'translate(-50%, -50%) scale(' + size + ')';
+    });
+    moveFairy();
+    tellBoxes();
+  }
+
+  // So that the helper's page can put its handles in the right places.
+  function tellBoxes() {
+    if (second || !conn) return;
+    var boxes = {}, part = function (n) { return Math.round(Math.max(0, Math.min(1, n)) * 10000) / 10000; };
+    Object.keys(ITEMS).forEach(function (name) {
+      var r = ITEMS[name].getBoundingClientRect();
+      if (r.width && r.height) boxes[name] = [part(r.left / viewW), part(r.top / viewH), part(r.width / viewW), part(r.height / viewH)];
+    });
+    var text = JSON.stringify(boxes);
+    if (text !== toldBoxes && conn.send({ t: 'boxes', boxes: boxes })) toldBoxes = text;
   }
 
   function syncVisible() {
@@ -246,11 +285,12 @@
     speak(text);
   }
 
-  function renderQuests(next) {
-    var finished = Boolean(quests && next.show && !paused && next.items.some(function (it) {
+  function renderQuests(next, game) {
+    var finished = Boolean(quests && game === questGame && next.show && !paused && next.items.some(function (it) {
       return it.done && quests.items.some(function (old) { return old.text === it.text && !old.done; });
     }));
     quests = next;
+    questGame = game;
     questListEl.replaceChildren();
     next.items.forEach(function (it) {
       var li = document.createElement('li');
@@ -382,9 +422,15 @@
       }
       if (paused !== wasPaused) showHint(paused ? 'Navi paused' : 'Navi is back');
       renderCard();
-      renderQuests(msg.quests || { show: false, items: [] });
+      renderQuests(msg.quests || { show: false, items: [] }, msg.game);
+      layout = msg.layout || {};
+      applyLayout();
       moveFairy();
       syncVisible();
+    },
+    onLayout: function (next) {
+      layout = next || {};
+      applyLayout();
     },
     onStroke: function (msg) {
       if (paused || !msg.id) return;
@@ -445,10 +491,15 @@
     },
     onClose: function (info) {
       clearAll();
+      toldBoxes = '';
       lastVisible = false;
       if (second && !info.fatal) idleEl.textContent = 'Looking for Navi…';
     }
   });
+
+  // Things grow, shrink, come and go.
+  var sizes = new ResizeObserver(applyLayout);
+  Object.keys(ITEMS).forEach(function (name) { sizes.observe(ITEMS[name], { box: 'border-box' }); });
 
   if (second) {
     setInterval(askFrame, 700);

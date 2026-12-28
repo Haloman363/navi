@@ -17,6 +17,9 @@
     <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5.5 18.5l13-13M9.5 5.5h9v9"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-.8 6.2 3.3 3.3v1.5h-11v-1.5l3.3-3.3zM12 15v5.5"/></symbol>
+    <symbol id="i-none" viewBox="0 0 24 24"><path d="M6 4l12.5 6.8-5.6 1.5-2.6 5.3z"/></symbol>
+    <symbol id="i-control" viewBox="0 0 24 24"><rect x="7" y="3.5" width="10" height="17" rx="5"/><path d="M12 7v3.5"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3.5v17M3.5 12h17M9.3 6.2L12 3.5l2.7 2.7M9.3 17.8l2.7 2.7 2.7-2.7M6.2 9.3L3.5 12l2.7 2.7M17.8 9.3l2.7 2.7-2.7 2.7"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 14L4 9.5 8.5 5M4 9.5h10a5.2 5.2 0 0 1 0 10.4h-3.5"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.8v5M13.8 10.8v5"/></symbol>
     <symbol id="i-top" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 9.2h9" stroke-width="2.6"/></symbol>
@@ -56,6 +59,12 @@
     <main id="stage" class="stage">
       <canvas id="bg-canvas" class="stage-canvas" aria-hidden="true"></canvas>
       <canvas id="draw-canvas" class="stage-canvas draw-canvas" aria-label="Drawing canvas"></canvas>
+      <div id="arrange" class="arrange" hidden></div>
+      <div id="line-up" class="line-up" hidden>
+        <i data-corner="0"></i><i data-corner="1"></i>
+        <div class="line-up-card"><b>Line up with the picture</b><p>Drag the green corners until the frame fits exactly around the picture of their screen. Then your marks land in the right place.</p>
+          <div class="actions"><button type="button" class="btn" id="line-up-all">It fills my whole screen</button><button type="button" class="btn primary" id="line-up-done">Done</button></div></div>
+      </div>
       <div id="stage-message" class="stage-message" aria-live="polite" hidden></div>
     </main>
 
@@ -64,10 +73,13 @@
       <footer class="dock" aria-label="Drawing tools and hints">
         <div class="toolbar">
           <div class="tool-group" role="group" aria-label="Drawing tools">
+            <button id="btn-control" data-tool="control" type="button" class="tool-btn" aria-pressed="false" aria-label="Control" title="Control: use their PC with your own mouse and keyboard" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-control"/></svg><span>Control</span></button>
+            <button id="btn-none" data-tool="none" type="button" class="tool-btn" aria-pressed="false" aria-label="No tool" title="No tool: clicking the picture does nothing"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-none"/></svg><span>No tool</span></button>
             <button data-tool="ping" type="button" class="tool-btn" aria-pressed="false" aria-label="Point" title="Point: the fairy flies there"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ping"/></svg><span>Point</span></button>
             <button data-tool="pen" type="button" class="tool-btn" aria-pressed="true" aria-label="Draw" title="Draw: drag to draw, click to point"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg><span>Draw</span></button>
             <button data-tool="circle" type="button" class="tool-btn" aria-pressed="false" aria-label="Circle" title="Circle: drag from the middle out"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-circle"/></svg><span>Circle</span></button>
             <button data-tool="arrow" type="button" class="tool-btn" aria-pressed="false" aria-label="Arrow" title="Arrow: drag towards the target"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg><span>Arrow</span></button>
+            <button id="btn-move" data-tool="move" type="button" class="tool-btn" aria-pressed="false" aria-label="Move" title="Move: put hints, notes and quests somewhere else on their screen, or resize them"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-move"/></svg><span>Move</span></button>
           </div>
           <div class="color-box">
             <button id="btn-color" type="button" class="tool-btn" aria-expanded="false" aria-controls="colors" aria-label="Colour" title="Colour"><span class="swatch"></span><span>Colour</span></button>
@@ -108,6 +120,7 @@
             </div>
             <p class="hint-text">Press Ctrl+Alt+D to bring hidden tools back, or click Navi by the clock.</p>
           </div>
+          <button id="btn-line-up" type="button" class="btn" hidden>Line up with the picture</button>
           <div class="group">
             <h3>Stream size</h3>
             <p class="hint-text">Change this only if your marks land in the wrong place. It should match the resolution set in Moonlight.</p>
@@ -165,6 +178,7 @@
             <button id="btn-delete-game" type="button" class="icon-btn danger" aria-label="Delete this game" title="Delete this game"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg></button>
           </div>
           <button id="btn-show-card" type="button" class="toggle" aria-pressed="false">Show on their screen</button>
+          <button type="button" class="btn" data-arrange><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-move"/></svg>Move or resize on their screen</button>
           <p class="hint-text legend"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"/></svg> sends it now. <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-repeat"/></svg> repeats it later, until they know it.</p>
           <ul id="notes-list" class="list notes-list"></ul>
           <div class="group">
@@ -190,7 +204,15 @@
           <button id="btn-quests-close" type="button" class="icon-btn" aria-label="Close quests" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
         <div class="panel-body">
+          <label class="row" for="quest-game"><span>Game</span><select id="quest-game" class="field"></select></label>
+          <form id="quest-game-form" class="inline" hidden>
+            <label class="sr-only" for="quest-game-input">Name of the game</label>
+            <input id="quest-game-input" type="text" class="field" maxlength="80" placeholder="Name of the game" autocomplete="off">
+            <button type="submit" class="btn">Use</button>
+          </form>
+          <p id="quest-game-note" class="hint-text">Each game has its own quests. Navi switches to the game they play full screen. Wrong one? Pick the right one, and Navi remembers.</p>
           <button id="btn-show-quests" type="button" class="toggle" aria-pressed="false">Show on their screen</button>
+          <button type="button" class="btn" data-arrange><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-move"/></svg>Move or resize on their screen</button>
           <ul id="quests-list" class="list"></ul>
           <form id="quest-form" class="inline">
             <label class="sr-only" for="quest-input">New quest</label>

@@ -91,6 +91,26 @@ select.field option { background: var(--card); color: var(--ink); }
 .stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #0f1211; }
 .stage-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .draw-canvas { touch-action: none; cursor: crosshair; }
+.line-up { position: absolute; z-index: 6; border: 2px solid var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 9999px rgba(0, 0, 0, .35); }
+.line-up > i { position: absolute; width: 26px; height: 26px; border: 2px solid #17211d; border-radius: 50%; background: var(--accent); touch-action: none; }
+.line-up > i::after { content: ""; position: absolute; inset: -12px; }
+.line-up > i:nth-of-type(1) { left: -2px; top: -2px; cursor: nwse-resize; }
+.line-up > i:nth-of-type(2) { right: -2px; bottom: -2px; cursor: nwse-resize; }
+.line-up-card { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 340px; padding: 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: #1d2120; box-shadow: var(--shadow); font-size: 13.5px; }
+.line-up-card p { margin: 6px 0 14px; color: var(--muted); }
+html.is-controlling .stage { visibility: hidden; }
+.arrange { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.arrange-box { position: absolute; padding: 0; border: 2px solid var(--accent); border-radius: 8px; background: rgba(77, 214, 155, .14); box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); cursor: move; touch-action: none; pointer-events: auto; }
+.arrange-box.empty { border-style: dashed; background: rgba(24, 28, 26, .55); }
+.arrange-box:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.arrange-name { position: absolute; left: -2px; bottom: calc(100% + 5px); display: flex; align-items: center; gap: 4px; padding-left: 9px; border-radius: 7px; background: #262b29; color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.arrange-name .icon-btn { min-width: 28px; height: 28px; }
+.arrange-name .icon-btn .i { width: 15px; height: 15px; }
+.arrange-name .icon-btn span { display: none; }
+.arrange-name:has([hidden]) { padding: 5px 9px; }
+.arrange-box.high .arrange-name { bottom: auto; top: calc(100% + 5px); }
+.arrange-size { position: absolute; right: -11px; bottom: -11px; width: 22px; height: 22px; border: 2px solid #17211d; border-radius: 50%; background: var(--accent); cursor: nwse-resize; touch-action: none; }
+.arrange-size::after { content: ""; position: absolute; inset: -13px; } /* easier to hit */
 .stage-message { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; max-width: min(88%, 380px); padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass); color: var(--muted); font-size: 13px; text-align: center; pointer-events: none; }
 
 /* Tools and hint */
@@ -264,6 +284,9 @@ select.field option { background: var(--card); color: var(--ink); }
   html:not(.is-over) .color-btn .swatch { width: 22px; height: 22px; }
 }
 
+/* On a phone, tapping the chosen tool again puts it down */
+@media (max-width: 599px) { #btn-none { display: none; } }
+
 /* Phone: labels under the icons, panels as sheets that rest on the tools */
 @media (max-width: 599px) {
   .topbar { min-height: 54px; gap: 8px; }
@@ -277,11 +300,11 @@ select.field option { background: var(--card); color: var(--ink); }
   .toolbar .tool-btn .swatch { margin: 2px 0; }
   .dock { padding: 8px 4px max(6px, env(safe-area-inset-bottom)); }
   .hint-form { padding: 0 4px; }
-  html:not(.is-over) .toolbar { display: grid; grid-template-columns: repeat(8, 1fr); }
+  html:not(.is-over) .toolbar { display: grid; grid-template-columns: repeat(9, 1fr); }
   .toolbar .tool-group, .color-box { display: contents; }
   .toolbar .tool-btn { min-width: 0; }
   .toolbar { position: relative; }
-  html:not(.is-over) .color-group { left: 56.25%; bottom: calc(100% + 66px); } /* clear of the hint field */
+  html:not(.is-over) .color-group { left: 61.1%; bottom: calc(100% + 66px); } /* clear of the hint field */
 
   html:not(.is-over) .panel {
     top: auto;
@@ -355,7 +378,7 @@ html.is-over .status:is(.ok, .bad) { display: none; }
 }
 
 /* Words under the icons wherever they fit */
-@media (min-width: 1280px) {
+@media (min-width: 1500px) {
   html.is-over .dock .tool-btn, html.is-over .dock .chip-btn { flex-direction: column; gap: 2px; height: 46px; min-width: 46px; padding: 0 4px; font-size: 11px; line-height: 1.1; }
   html.is-over .dock .tool-btn > span:not(.swatch), html.is-over .dock .chip-btn > span { display: inline; }
   html.is-over .dock .hint-top > span { width: 44px; white-space: normal; text-align: center; font-size: 10px; line-height: 1; }

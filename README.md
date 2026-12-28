@@ -33,7 +33,11 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 - **Start with ready-made controls** for games such as Stardew Valley, Elden Ring and Minecraft, then add your own notes.
 - **Make it stick.** Practice repeats a hint after 2, 5, 12 and 30 minutes, and less often once they've got it.
 - **Hear back.** They answer "Got it", "Show me again" or "Where?" from the keyboard or controller.
-- **Share the adventure.** Send a map or photo, keep a quest list, cheer with a burst of sparkles, and save moments to a
+- **Follow the game.** Every game has its own notes and quests. Navi notices which one is played full screen and switches
+  to it.
+- **Keep the view clear.** Move and resize the hints, notes, quests and pictures on their screen, with the Move tool.
+- **Take over for a moment.** Control hands your mouse and keyboard to Moonlight; `Ctrl+Alt+D` brings the tools back.
+- **Share the adventure.** Send a map or photo, cheer with a burst of sparkles, and save moments to a
   picture journal on their PC.
 - **Help together.** Each helper gets a name and a fairy of their own colour.
 - **Leave the player in charge.** A notice tells them when a helper starts watching. They can ask for help, stop sharing
@@ -108,6 +112,8 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
   link can see and draw on the player's screen. Do not forward its port to the internet.
 - **Pairing codes** work once, for 10 minutes, and stop after five wrong tries. The player sees every trusted PC in
   Navi and can remove it.
+- **Which game is on:** Navi asks the system for the name and size of the window in front. Only connected helpers get the
+  name, and only of a full-screen game.
 - **Anti-cheat:** Navi never injects into games, reads their memory or presses buttons. No overlay is safe in every
   game, though, so read [Online games](#online-games) first.
 - **Updates:** Navi asks GitHub for a newer version when it starts and every few hours while nobody is watching, and

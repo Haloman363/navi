@@ -12,6 +12,7 @@
   var FRAME_INTERVAL_MS = 500;
   var SEND_INTERVAL_MS = 34;
   var TAP_THRESHOLD_PX = 8;
+  var ECHO_MS = 250;
 
   // Elements
   var statusEl = document.getElementById('status');
@@ -66,6 +67,9 @@
   var screen = { w: 1920, h: 1080 };
   var given = /^(\d{3,4})x(\d{3,4})$/.exec(params.get('stream') || ''); // Navi started the stream and knows its size
   var customStream = given ? { w: Number(given[1]), h: Number(given[2]) } : loadStreamSize();
+  // Where Moonlight's picture is in this window, in parts, when Navi did not open it: [x, y, w, h]
+  var PICTURE_KEY = 'navi.picture';
+  var picture = isOver && !given ? loadPicture() : null;
   var stageW = 1;
   var stageH = 1;
 
@@ -101,6 +105,7 @@
   var draftIsNew = false;
   var notesDirty = false;
   var helpActive = false;
+  var firstState = true;
 
   if (isOver) {
     // One bar over the game: the panel buttons join the tools, and the status shows only when something is wrong.
@@ -156,6 +161,14 @@
     return null;
   }
 
+  function loadPicture() {
+    try {
+      var p = JSON.parse(localStorage.getItem(PICTURE_KEY));
+      if (Array.isArray(p) && p.length === 4 && p.every(function (n) { return n >= 0 && n <= 1; }) && p[2] > 0.05 && p[3] > 0.05) return p;
+    } catch (_) {}
+    return null;
+  }
+
   function saveStreamSize(size) {
     customStream = size;
     try {
@@ -194,7 +207,9 @@
 
   function activeRect() {
     if (isOver) {
-      return Navi.screenRect(stageW, stageH, activeStream(), screen);
+      var p = picture || [0, 0, 1, 1];
+      var r = Navi.screenRect(stageW * p[2], stageH * p[3], activeStream(), screen);
+      return { x: r.x + p[0] * stageW, y: r.y + p[1] * stageH, w: r.w, h: r.h };
     }
     return Navi.fit(stageW, stageH, screen.w, screen.h);
   }
@@ -247,6 +262,7 @@
     drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     renderBg();
     renderStrokes(performance.now());
+    renderArrange();
   }
 
   function renderBg() {
@@ -326,6 +342,11 @@
 
     strokes.forEach(function (entry, id) {
       var age = now - entry.updatedAt;
+      // Over the stream, the real mark is in the picture. Ours only bridges the moment until it arrives.
+      if (isOver && !secondScreen && (entry.stroke !== activeStroke && (age > ECHO_MS || myStrokeIds.indexOf(id) === -1))) {
+        if (!entry.stroke.pin && age > Navi.STROKE_LIFE) expired.push(id);
+        return;
+      }
       var drawn = Navi.draw(drawCtx, entry.stroke, r, age);
       if (!drawn && !entry.stroke.pin) {
         expired.push(id);
@@ -372,18 +393,6 @@
     if (bounds.width !== stageW || bounds.height !== stageH) resize();
     var px = ev.clientX - bounds.left;
     var py = ev.clientY - bounds.top;
-
-    if (isOver) {
-      var mapped = Navi.toScreen(px, py, stageW, stageH, activeStream(), screen);
-      if (mapped) return [round4(mapped[0]), round4(mapped[1])];
-      if (!clamp) return null;
-      var rOver = activeRect();
-      if (rOver.w <= 0 || rOver.h <= 0) return null;
-      return [
-        round4(Math.max(0, Math.min(1, (px - rOver.x) / rOver.w))),
-        round4(Math.max(0, Math.min(1, (py - rOver.y) / rOver.h)))
-      ];
-    }
 
     var r = activeRect();
     if (r.w <= 0 || r.h <= 0) return null;
@@ -439,7 +448,7 @@
   drawCanvas.addEventListener('pointerdown', function (ev) {
     if (activePointerId !== null) return;
     if (ev.button !== 0 && ev.pointerType === 'mouse') return;
-    if (paused || fatalError) return;
+    if (paused || fatalError || tool === 'move' || tool === 'none' || tool === 'control') return;
 
     var pt = pointFromEvent(ev, false);
     if (!pt) return;
@@ -544,12 +553,218 @@
   drawCanvas.addEventListener('pointercancel', finishStroke);
 
   // Toolbar controls
+  function setTool(name) {
+    if (tool === 'control' && name !== 'control') stopControl();
+    tool = name;
+    toolButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tool === name ? 'true' : 'false'); });
+    if (name === 'control') startControl();
+    renderArrange();
+  }
   toolButtons.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      tool = btn.dataset.tool;
-      toolButtons.forEach(function (b) {
-        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-      });
+    btn.addEventListener('click', function () { setTool(btn.dataset.tool === tool ? 'none' : btn.dataset.tool); });
+  });
+
+  // Control: this window keeps only its bar and what hangs from it. Everything else is Moonlight's, mouse and keys.
+  var canControl = Boolean(isOver && window.naviApp && window.naviApp.control);
+  var controlTimer = 0;
+  var controlParts = '';
+  function tellParts() {
+    var parts = Array.from(document.querySelectorAll('.dock, .panel, .notice, #status')).map(function (el) { return el.getBoundingClientRect(); })
+      .filter(function (r) { return r.width && r.height; })
+      .map(function (r) { return { x: r.left - 4, y: r.top - 4, width: r.width + 8, height: r.height + 8 }; });
+    var text = JSON.stringify(parts);
+    if (text !== controlParts) window.naviApp.control(parts);
+    controlParts = text;
+  }
+  function startControl() {
+    document.documentElement.classList.add('is-controlling');
+    toast('Your mouse and keyboard now work on their PC. Press Ctrl+Alt+D to draw again.');
+    tellParts();
+    controlTimer = setInterval(tellParts, 200);
+  }
+  function stopControl() {
+    clearInterval(controlTimer);
+    controlParts = '';
+    document.documentElement.classList.remove('is-controlling');
+    window.naviApp.control(null);
+  }
+  if (canControl) {
+    document.getElementById('btn-control').hidden = false;
+    window.naviApp.onDraw(function () { setTool('pen'); });
+  }
+
+  // Lining up with a picture that Navi did not open: a frame with two corners to drag.
+  var lineUp = document.getElementById('line-up');
+  var lineBox = null; // left, top, right, bottom in parts of this window
+  function renderLineUp() {
+    lineUp.hidden = !lineBox;
+    if (!lineBox) return;
+    lineUp.style.left = lineBox[0] * 100 + '%';
+    lineUp.style.top = lineBox[1] * 100 + '%';
+    lineUp.style.width = (lineBox[2] - lineBox[0]) * 100 + '%';
+    lineUp.style.height = (lineBox[3] - lineBox[1]) * 100 + '%';
+  }
+  function startLineUp() {
+    var p = picture || [0.1, 0.1, 0.8, 0.8];
+    lineBox = [p[0], p[1], p[0] + p[2], p[1] + p[3]];
+    renderLineUp();
+  }
+  function endLineUp(next) {
+    picture = next;
+    lineBox = null;
+    try { localStorage.setItem(PICTURE_KEY, JSON.stringify(next)); } catch (_) {}
+    renderLineUp();
+    renderStrokes(performance.now());
+    renderArrange();
+  }
+  lineUp.querySelectorAll('i').forEach(function (corner) {
+    var at = corner.dataset.corner === '0' ? 0 : 2;
+    corner.addEventListener('pointerdown', function (ev) { ev.preventDefault(); corner.setPointerCapture(ev.pointerId); });
+    corner.addEventListener('pointermove', function (ev) {
+      if (!lineBox || !corner.hasPointerCapture(ev.pointerId)) return;
+      var x = Math.max(0, Math.min(1, ev.clientX / stageW)), y = Math.max(0, Math.min(1, ev.clientY / stageH));
+      lineBox[at] = at ? Math.max(x, lineBox[0] + 0.1) : Math.min(x, lineBox[2] - 0.1);
+      lineBox[at + 1] = at ? Math.max(y, lineBox[1] + 0.1) : Math.min(y, lineBox[3] - 0.1);
+      renderLineUp();
+    });
+  });
+  document.getElementById('line-up-all').addEventListener('click', function () { endLineUp([0, 0, 1, 1]); });
+  document.getElementById('line-up-done').addEventListener('click', function () {
+    endLineUp([lineBox[0], lineBox[1], lineBox[2] - lineBox[0], lineBox[3] - lineBox[1]]);
+  });
+  if (isOver && !given) {
+    var btnLineUp = document.getElementById('btn-line-up');
+    btnLineUp.hidden = false;
+    btnLineUp.addEventListener('click', function () { setPanel(btnStream, streamPanel, false); startLineUp(); });
+    if (!picture) startLineUp();
+  }
+
+  // Moving and resizing what is on their screen. A box lies over each thing there, and one for hints, which come and go.
+  var arrangeEl = document.getElementById('arrange');
+  var ARRANGE = { hint: 'Hints', card: 'Notes', quests: 'Quests', picture: 'Picture' };
+  var arrangeBoxes = {};
+  var layout = {};
+  var realBoxes = {}; // [x, y, w, h] in parts of their screen, measured there
+  var held = null; // { name, pointer, size: resizing, from: pointer start, box, place }
+
+  function clampPlace(p) {
+    return { x: round4(Math.max(0, Math.min(1, p.x))), y: round4(Math.max(0, Math.min(1, p.y))), size: round4(Math.max(0.5, Math.min(2.5, p.size))) };
+  }
+
+  function boxOf(name) {
+    if (held && held.name === name) return held.now;
+    if (realBoxes[name]) return realBoxes[name];
+    if (name !== 'hint') return null;
+    var at = layout.hint || { x: 0.5, y: btnHintTop.getAttribute('aria-pressed') === 'true' ? 0.1 : 0.9, size: 1 };
+    var w = 0.34 * at.size, h = 0.13 * at.size;
+    return [Math.max(0, Math.min(1 - w, at.x - w / 2)), Math.max(0, Math.min(1 - h, at.y - h / 2)), w, h];
+  }
+
+  function placeOf(name) {
+    var b = boxOf(name);
+    return { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2, size: layout[name] ? layout[name].size : 1 };
+  }
+
+  var lastPlaceAt = 0;
+  function sendPlace(name, place, done) {
+    if (done) {
+      if (place) layout[name] = place; else delete layout[name];
+    } else if (performance.now() - lastPlaceAt < SEND_INTERVAL_MS) return;
+    lastPlaceAt = performance.now();
+    if (conn) conn.send({ t: 'layout', item: name, place: place, done: done });
+  }
+
+  function makeArrangeBox(name) {
+    var box = document.createElement('div'), label = document.createElement('div'), grip = document.createElement('div');
+    var words = document.createElement('span');
+    var reset = iconButton('undo', 'Put back', 'Put ' + ARRANGE[name].toLowerCase() + ' back');
+    box.className = 'arrange-box';
+    box.tabIndex = 0;
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', ARRANGE[name] + '. Arrow keys move it, plus and minus resize it.');
+    label.className = 'arrange-name';
+    words.textContent = ARRANGE[name];
+    grip.className = 'arrange-size';
+    reset.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+    reset.addEventListener('click', function () { sendPlace(name, null, true); renderArrange(); });
+    label.append(words, reset);
+    box.append(label, grip);
+
+    box.addEventListener('pointerdown', function (ev) {
+      if (held || paused || (ev.button !== 0 && ev.pointerType === 'mouse')) return;
+      ev.preventDefault();
+      box.focus({ preventScroll: true });
+      box.setPointerCapture(ev.pointerId);
+      var b = boxOf(name);
+      held = { name: name, pointer: ev.pointerId, resize: ev.target === grip, x: ev.clientX, y: ev.clientY, from: b, now: b, start: placeOf(name), place: null };
+    });
+    box.addEventListener('pointermove', function (ev) {
+      if (!held || held.pointer !== ev.pointerId) return;
+      var r = activeRect(), dx = (ev.clientX - held.x) / r.w, dy = (ev.clientY - held.y) / r.h;
+      if (!held.place && Math.hypot(ev.clientX - held.x, ev.clientY - held.y) < 3) return;
+      var s = held.start, f = held.from;
+      if (held.resize) {
+        // The middle stays where it is, so the corner follows the pointer.
+        var half = Math.hypot(f[2] * r.w, f[3] * r.h) / 2;
+        var reach = Math.hypot(f[2] / 2 * r.w + dx * r.w, f[3] / 2 * r.h + dy * r.h);
+        held.place = clampPlace({ x: s.x, y: s.y, size: s.size * reach / half });
+        var k = held.place.size / s.size;
+        held.now = [s.x - f[2] * k / 2, s.y - f[3] * k / 2, f[2] * k, f[3] * k];
+      } else {
+        var x = Math.max(0, Math.min(1 - f[2], f[0] + dx)), y = Math.max(0, Math.min(1 - f[3], f[1] + dy));
+        held.place = clampPlace({ x: x + f[2] / 2, y: y + f[3] / 2, size: s.size });
+        held.now = [x, y, f[2], f[3]];
+      }
+      sendPlace(name, held.place, false);
+      renderArrange();
+    });
+    var drop = function (ev) {
+      if (!held || held.pointer !== ev.pointerId) return;
+      var place = held.place;
+      held = null;
+      if (place) sendPlace(name, place, true);
+      renderArrange();
+    };
+    box.addEventListener('pointerup', drop);
+    box.addEventListener('pointercancel', drop);
+    box.addEventListener('keydown', function (ev) {
+      if (ev.target !== box || held) return;
+      var move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+      var grow = { '+': 1.1, '=': 1.1, '-': 1 / 1.1 }[ev.key];
+      if (!move && !grow) return;
+      ev.preventDefault();
+      var p = placeOf(name);
+      sendPlace(name, clampPlace({ x: p.x + (move ? move[0] * 0.01 : 0), y: p.y + (move ? move[1] * 0.01 : 0), size: p.size * (grow || 1) }), true);
+    });
+    arrangeEl.appendChild(box);
+    return box;
+  }
+
+  function renderArrange() {
+    var on = tool === 'move' && !paused && connected && !secondScreen;
+    arrangeEl.hidden = !on;
+    drawCanvas.style.cursor = on ? 'default' : '';
+    if (!on) { held = null; return; }
+    var r = activeRect();
+    Object.keys(ARRANGE).forEach(function (name) {
+      var b = boxOf(name), el = arrangeBoxes[name] || (arrangeBoxes[name] = makeArrangeBox(name));
+      el.hidden = !b;
+      if (!b) return;
+      el.classList.toggle('high', b[1] < 0.07);
+      el.classList.toggle('empty', !realBoxes[name]);
+      el.querySelector('.icon-btn').hidden = !layout[name];
+      el.style.left = r.x + b[0] * r.w + 'px';
+      el.style.top = r.y + b[1] * r.h + 'px';
+      el.style.width = b[2] * r.w + 'px';
+      el.style.height = b[3] * r.h + 'px';
+    });
+  }
+
+  document.querySelectorAll('[data-arrange]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      panels.forEach(function (p) { setPanel(p[0], p[1], false); });
+      setTool('move');
+      toast('Drag a box to move it. Pull its corner to resize it.');
     });
   });
 
@@ -616,7 +831,7 @@
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.append(target.querySelector('svg').cloneNode(true), item[0]);
-    b.addEventListener('click', function () { ring.hidden = true; target.click(); });
+    b.addEventListener('click', function () { ring.hidden = true; if (target.dataset.tool) setTool(target.dataset.tool); else target.click(); });
     ring.appendChild(b);
   });
   drawCanvas.addEventListener('contextmenu', function (ev) {
@@ -1086,8 +1301,39 @@
   var quests = { show: false, items: [] };
 
   function sendQuests(show, items) {
-    return Boolean(conn && conn.send({ t: 'quests', show: show, items: items }));
+    return Boolean(conn && conn.send({ t: 'quests', game: currentGame, show: show, items: items }));
   }
+
+  // The game that is on. Its quests are on show, and the notes follow it.
+  var currentGame = '';
+  var questGame = document.getElementById('quest-game');
+  var questGameForm = document.getElementById('quest-game-form');
+  var questGameInput = document.getElementById('quest-game-input');
+  var NEW_GAME = '\n';
+
+  function chooseGame(name) {
+    questGameForm.hidden = true;
+    if (conn) conn.send({ t: 'game', game: name });
+  }
+  function renderQuestGame(names) {
+    var all = names.concat(currentGame && names.indexOf(currentGame) === -1 ? currentGame : []).sort(function (a, b) { return a.localeCompare(b); });
+    questGame.replaceChildren(new Option('No game', ''));
+    all.forEach(function (name) { questGame.appendChild(new Option(name, name)); });
+    questGame.appendChild(new Option('Another game…', NEW_GAME));
+    questGame.value = questGameForm.hidden ? currentGame : NEW_GAME;
+  }
+  questGame.addEventListener('change', function () {
+    if (questGame.value !== NEW_GAME) { chooseGame(questGame.value); return; }
+    questGameForm.hidden = false;
+    questGameInput.focus();
+  });
+  questGameForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = questGameInput.value.trim();
+    if (!name) return;
+    questGameInput.value = '';
+    chooseGame(name);
+  });
 
   function renderQuests() {
     btnShowQuests.setAttribute('aria-pressed', quests.show ? 'true' : 'false');
@@ -1095,7 +1341,7 @@
     if (!quests.items.length) {
       var none = document.createElement('li');
       none.className = 'empty';
-      none.textContent = 'No quests yet. Add the first thing to do.';
+      none.textContent = (currentGame ? 'No quests for ' + currentGame + ' yet.' : 'No quests yet.') + ' Add the first thing to do.';
       questsList.appendChild(none);
     }
     quests.items.forEach(function (item, index) {
@@ -1298,11 +1544,24 @@
         scheduleNextFrame();
       }
 
+      if (!held) layout = msg.layout || {};
+      if (secondScreen) document.querySelectorAll('#btn-move, [data-arrange]').forEach(function (b) { b.hidden = true; });
+      if (secondScreen) document.getElementById('quest-game-note').textContent = 'Each game has its own quests. Pick the game they play.';
+      var newGame = (msg.game || '') !== currentGame;
+      if (newGame && !firstState && msg.game) toast('Now showing notes and quests for ' + msg.game);
+      currentGame = msg.game || '';
       quests = msg.quests || { show: false, items: [] };
+      renderQuestGame(msg.games || []);
       renderQuests();
       renderMore(msg);
 
       if (!notesDirty) {
+        // The notes follow the game, unless something there is not saved yet.
+        if (newGame && currentGame) {
+          selectedGame = currentGame;
+          draftItems = [];
+          draftIsNew = !Object.prototype.hasOwnProperty.call(serverNotes, currentGame);
+        }
         if (!selectedGame && cardGame && Object.prototype.hasOwnProperty.call(serverNotes, cardGame)) {
           selectedGame = cardGame;
         }
@@ -1316,6 +1575,8 @@
         renderNotesRows();
       }
       renderGameSelect();
+      firstState = false;
+      renderArrange();
       renderBg();
       renderStrokes(performance.now());
       updateStageMessage();
@@ -1324,6 +1585,10 @@
       if (paused || !msg.id) return;
       strokes.set(msg.id, { stroke: msg, updatedAt: performance.now() });
       kickDraw();
+    },
+    onBoxes: function (boxes) {
+      realBoxes = boxes || {};
+      renderArrange();
     },
     onRemove: function (id) {
       if (strokes.delete(id)) {
@@ -1392,6 +1657,8 @@
       connected = false;
       framePending = false;
       stopFrameTimer();
+      realBoxes = {};
+      renderArrange();
       if (helpActive) {
         document.title = '(HELP!) ' + BASE_TITLE;
       }

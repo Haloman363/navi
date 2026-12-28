@@ -207,3 +207,85 @@ test('the player is told when somebody starts watching, once', async (t) => {
   assert.equal(overlay.got.filter((m) => m === 'watching').length, 1);
   assert.ok(!again.got.includes('watching'));
 });
+
+test('every game has its own quests, and the old single list is kept', async (t) => {
+  const box = await setup(t);
+  await box.server.close();
+  const file = path.join(box.dir, 'quests.json');
+  fs.writeFileSync(file, JSON.stringify({ show: true, items: [{ text: 'old one', done: false }] }));
+  await box.restart();
+  let guide = await box.join('guide');
+  assert.deepEqual(guide.last('state').quests, { show: true, items: [{ text: 'old one', done: false }] });
+  guide.send({ t: 'game', game: 'Hades' });
+  await guide.until(() => guide.last('state').game === 'Hades');
+  assert.deepEqual(guide.last('state').quests.items, []);
+  guide.send({ t: 'quests', game: 'Hades', show: true, items: [{ text: 'escape', done: false }] });
+  guide.send({ t: 'quests', game: 'Portal 2', show: true, items: [{ text: 'cake', done: true }] }); // not the one on show
+  guide.send({ t: 'quests', game: 5, show: true, items: [] });
+  guide.send({ t: 'game', game: 'x'.repeat(81) });
+  await guide.until(() => guide.last('state').games.includes('Portal 2'));
+  assert.equal(guide.last('state').quests.items[0].text, 'escape');
+  await box.restart();
+  guide = await box.join('guide');
+  assert.equal(guide.last('state').game, 'Hades');
+  assert.equal(guide.last('state').quests.items[0].text, 'escape');
+  guide.send({ t: 'game', game: 'Portal 2' });
+  await guide.until(() => guide.last('state').quests.items[0]?.text === 'cake');
+  guide.send({ t: 'game', game: '' });
+  await guide.until(() => guide.last('state').quests.items[0]?.text === 'old one');
+});
+
+test('the game in front brings its notes and quests, and learns a better name', async (t) => {
+  const box = await setup(t);
+  let guide = await box.join('guide');
+  const state = () => guide.last('state');
+  guide.send({ t: 'notes.save', game: 'Elden Ring', items: [{ key: 'B', text: 'roll' }] });
+  guide.send({ t: 'notes.save', game: 'Hades', items: [{ key: 'A', text: 'dash' }] });
+  guide.send({ t: 'card', game: 'Hades' });
+  await guide.until(() => state().card === 'Hades');
+  box.server.setSeenGame({ id: 'eldenring', title: 'ELDEN RING' });
+  await guide.until(() => state().game === 'Elden Ring' && state().card === 'Elden Ring');
+  box.server.setSeenGame({ id: 'abc', title: 'abc-win64' });
+  await guide.until(() => state().game === 'abc-win64' && state().card === null);
+  guide.send({ t: 'game', game: 'Hades' }); // the helper knows better
+  await guide.until(() => state().game === 'Hades' && state().card === 'Hades');
+  box.server.setSeenGame({ id: 'abc', title: 'abc-win64' }); // still the same program
+  await box.restart();
+  guide = await box.join('guide');
+  box.server.setSeenGame({ id: 'eldenring', title: 'ELDEN RING' });
+  await guide.until(() => state().game === 'Elden Ring');
+  box.server.setSeenGame({ id: 'abc', title: 'something else' });
+  await guide.until(() => state().game === 'Hades');
+  box.server.setPaused(true);
+  box.server.setSeenGame({ id: 'eldenring', title: 'ELDEN RING' });
+  await sleep(50);
+  assert.equal(state().game, 'Hades');
+});
+
+test('things on the screen can be moved and resized, and stay there', async (t) => {
+  const box = await setup(t);
+  const overlay = await box.join('overlay');
+  let guide = await box.join('guide');
+  const place = { x: 0.2, y: 0.3, size: 1.5 };
+  guide.send({ t: 'layout', item: 'quests', place, done: false });
+  await overlay.until(() => overlay.last('layout'));
+  assert.deepEqual(overlay.last('layout').layout, { quests: place });
+  for (const bad of [{ item: 'toast', place }, { item: 'card', place: { ...place, size: 9 } }, { item: 'card', place: { x: 2, y: 0, size: 1 } }, { item: '__proto__', place }, { item: 'card' }]) {
+    guide.send({ t: 'layout', done: true, ...bad });
+  }
+  guide.send({ t: 'layout', item: 'hint', place, done: true });
+  await guide.until(() => guide.last('state').layout.hint);
+  assert.deepEqual(guide.last('state').layout, { quests: place, hint: place });
+  await box.restart();
+  guide = await box.join('guide');
+  assert.deepEqual(guide.last('state').layout, { quests: place, hint: place });
+  guide.send({ t: 'hintTop', on: true }); // top means top, not where it was dragged
+  await guide.until(() => guide.last('state').hintTop);
+  guide.send({ t: 'layout', item: 'quests', place: null, done: true });
+  await guide.until(() => !guide.last('state').layout.quests);
+  assert.deepEqual(guide.last('state').layout, {});
+  const again = await box.join('overlay');
+  again.send({ t: 'boxes', boxes: { quests: [0.1, 0.1, 0.2, 0.2], card: [5, 0, 0, 0], other: [0, 0, 0, 0] } });
+  await guide.until(() => guide.last('boxes'));
+  assert.deepEqual(guide.last('boxes').boxes, { quests: [0.1, 0.1, 0.2, 0.2] });
+});

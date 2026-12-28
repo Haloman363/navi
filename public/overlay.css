@@ -139,6 +139,7 @@ html, body {
   left: 50%;
   top: 46%;
   transform: translate(-50%, -50%);
+  width: max-content;
   z-index: 1;
 }
 
