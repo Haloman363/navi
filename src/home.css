@@ -116,6 +116,7 @@ select.field { appearance: none; padding-right: 32px; text-overflow: ellipsis; b
 #players { display: grid; gap: 8px; }
 #players:not(:empty) { margin-top: 12px; }
 .player { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--field); cursor: pointer; }
+#not-ready p { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 10px; }
 .player:hover { border-color: rgba(255, 255, 255, .3); }
 .player:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .player:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -290,6 +291,8 @@ kbd { display: inline-block; min-width: 24px; margin-left: 4px; padding: 2px 6px
 #tour kbd { font-size: 14px; }
 #slow { color: #f6d58a; }
 
+#update { margin: auto 0 12px; white-space: normal; }
+#update:not([hidden]) + .who { margin-top: 0; }
 #turn-off { width: 100%; min-height: 32px; margin-top: 12px; font-size: 13px; }
 #code-step.waiting > :not(#code-wait) { opacity: .45; }
 #code-wait { margin-top: 10px; }

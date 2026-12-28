@@ -165,7 +165,8 @@ Plain script defining `Navi` on `globalThis`, also `module.exports` when present
 - Each guide has a fairy. Names show when more than one is connected.
 - Pictures are redrawn on the guide's device before sending, which drops any location stored in a photo.
 - The journal lives in `Navi Journal` in the player's Pictures folder.
-- Updates are looked up on GitHub when Navi starts and installed when it closes. The portable `.exe` cannot update itself.
+- Updates are looked up on GitHub when Navi starts and every 4 hours while nobody is watching, and installed when it closes.
+  The portable `.exe` cannot update itself, so it links to the website.
 - A fairy flies to the newest mark, or to the hint box when there is none. A ping is four arrowheads closing in.
 - Text between stars, such as `*crystal*`, is coloured in hints and notes.
 - Text in square brackets, such as `[R3]` or `[Shift]`, is shown as a keycap in hints and notes.

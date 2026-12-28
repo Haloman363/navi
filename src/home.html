@@ -116,6 +116,7 @@
         <button type="button" data-page="fairy" data-for="player second"><svg><use href="#i-fairy"/></svg>Fairy</button>
         <button type="button" data-page="settings"><svg><use href="#i-settings"/></svg>Settings</button>
       </nav>
+      <button type="button" class="btn" id="update" data-action="update" hidden></button>
       <div class="who"><span id="who"></span><button type="button" id="who-switch" class="btn ghost">Change</button></div>
       <div class="status">
         <p role="status"><i id="dot"></i><b id="status"></b></p>
@@ -206,6 +207,7 @@
             <legend>1. Choose their PC</legend>
             <p class="hint-text">Open Navi on their PC and choose <b>I am playing</b>. It shows six numbers.</p>
             <div id="players"></div>
+            <div id="not-ready"></div>
             <div class="looking"><i id="look-spin" class="spin"></i><p id="looking" class="hint-text" role="status"></p><button type="button" id="again" class="btn">Look again</button></div>
           </fieldset>
           <div class="step" id="code-step">
@@ -214,7 +216,7 @@
               <div class="code"><input id="code" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="pair-error"><span></span><span></span><span></span><span></span><span></span><span></span></div>
               <button type="submit" class="btn primary">Connect</button>
             </div>
-            <p id="code-wait" class="hint-text">First we need to find their PC.</p>
+            <p id="code-wait" class="hint-text">First their PC needs to show the numbers.</p>
             <p id="pair-error" class="error" role="alert" hidden></p>
           </div>
           <div class="step">
@@ -250,7 +252,7 @@
           </div>
           <div class="well">
             <div id="pair-code"></div>
-            <p id="pair-note" class="hint-text">Works once, for 10 minutes</p>
+            <p id="pair-note" class="hint-text">Works once. New numbers come every 10 minutes.</p>
             <div id="pair-ended" role="status" hidden><p></p><button type="button" class="btn" data-action="code">New numbers</button></div>
           </div>
         </div>
@@ -303,7 +305,7 @@
           <div class="row" data-for="helper"><div><b>Moonlight</b><small id="moonlight-path">Looking for it…</small></div><div class="buttons"><button type="button" class="btn" id="moonlight-change" data-action="locate">Change</button><button type="button" class="btn" id="moonlight-open" data-action="moonlight">Open</button></div></div>
           <div class="row" data-for="player second"><div><b>Adventure journal</b><small>The moments you saved, with pictures.</small></div><button type="button" class="btn" data-action="journal">Open</button></div>
           <div class="row" data-for="player helper"><div><b>Introduction</b><small>The few pages you saw the first time.</small></div><button type="button" class="btn" id="tour-again">Show it again</button></div>
-          <label class="row"><span><b>Update automatically</b><small>New versions install when Navi turns off.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="updates"><i></i></span></label>
+          <label class="row"><span><b>Update automatically</b><small>New versions install when Navi turns off. The portable version only tells you about them.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="updates"><i></i></span></label>
         </div>
 
         <div class="card rows" data-for="helper second">
@@ -323,7 +325,7 @@
             <div data-for="player second"><dt>Stop or start sharing</dt><dd>N</dd></div>
           </dl>
         </div>
-        <p class="about"><span id="version"></span><button type="button" class="btn" id="update" data-action="update" hidden></button></p>
+        <p class="about"><span id="version"></span></p>
       </section>
     </main>
   </div>

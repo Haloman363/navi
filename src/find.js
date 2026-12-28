@@ -24,29 +24,33 @@ function parseAddress(text) {
   return n >= 1 && n <= 65535 ? { host, port: n } : null;
 }
 
-// Resolves to { status, body }, or null when nothing useful answered.
+// Resolves to { status, body, text }, or null when nothing useful answered. Only the start of a long text counts.
 function ask({ host, port }, { path = '/pair', headers = {}, timeout = 1500 } = {}) {
   return new Promise((resolve) => {
     const req = http.get(
       { host, port, path, agent: false, headers, signal: AbortSignal.timeout(timeout) },
       (res) => {
         let text = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk) => {
-          text += chunk;
-          if (text.length > 4096) req.destroy();
-        });
-        res.on('error', () => resolve(null));
-        res.on('close', () => resolve(null));
-        res.on('end', () => {
+        const done = () => {
           let body = null;
           try {
             body = JSON.parse(text);
           } catch {
             // Not Navi, or not pairing.
           }
-          resolve({ status: res.statusCode, body: body && body.app === 'navi' ? body : null });
+          resolve({ status: res.statusCode, body: body && body.app === 'navi' ? body : null, text });
+        };
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          text += chunk;
+          if (text.length > 4096) {
+            done();
+            req.destroy();
+          }
         });
+        res.on('error', () => resolve(null));
+        res.on('close', () => resolve(null));
+        res.on('end', done);
       }
     );
     req.on('error', () => resolve(null));
@@ -73,11 +77,18 @@ async function scan(own, check) {
   return found;
 }
 
-// PCs that are showing a code right now.
+// Every PC that runs Navi: { address, name, state }. state: 'ready' (shows a code), 'closed' (does not, so its name
+// stays unknown), or 'old' (before 0.5.0, which had no codes).
 async function findPlayers({ port = PORT, own = lanAddresses() } = {}) {
   const found = await scan(own, async (host) => {
     const answer = await ask({ host, port });
-    return answer && answer.status === 200 && answer.body && { address: `${host}:${port}`, name: cleanName(answer.body.name, host) };
+    if (!answer) return null;
+    const address = `${host}:${port}`;
+    if (answer.status === 200 && answer.body) return { address, name: cleanName(answer.body.name, host), state: 'ready' };
+    if (answer.status !== 404) return null;
+    if (answer.body) return { address, name: host, state: 'closed' };
+    const home = await ask({ host, port }, { path: '/' });
+    return home && home.text.includes('<title>Navi Guide</title>') ? { address, name: host, state: 'old' } : null;
   });
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }

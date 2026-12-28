@@ -106,7 +106,7 @@ function renderTour() {
   $('#tour-qr').hidden = !byPhone || state.guides.length > 0;
   $('#tour-phone').hidden = here;
   setText('#tour-title', here ? 'Your helper is connected' : 'Let your helper in');
-  $('#tour-waiting').hidden = $('#tour-privacy').hidden = here || status === 'locked' || status === 'expired';
+  $('#tour-waiting').hidden = $('#tour-privacy').hidden = here || status === 'locked';
   setText('#tour-words', here
     ? 'Next time they need no numbers. A message on your screen tells you when they start watching.'
     : byPhone ? "They point their phone's camera at this square. The phone must be on your home Wi-Fi." : 'Read these six numbers to them. They type them into Navi on their PC.');
@@ -189,9 +189,9 @@ function renderStatus(dot, words, more) {
 function renderSettings(moved) {
   for (const box of $$('[data-set]')) box.checked = Boolean(state.settings[box.dataset.set]);
   setText('#version', `Navi ${state.version}`);
-  setText('#settings-lead', kind === 'player' ? 'How Navi behaves on this PC.' : 'How Navi works for you.');
   $('#update').hidden = !state.update;
-  setText('#update', `Restart to update to ${state.update}`);
+  if (state.update) setText('#update', state.update.manual ? `Get Navi ${state.update.version}` : `Update to ${state.update.version}`);
+  setText('#settings-lead', kind === 'player' ? 'How Navi behaves on this PC.' : 'How Navi works for you.');
   if (moved && page === 'settings' && kind === 'helper') showMoonlight();
 }
 
@@ -228,7 +228,6 @@ for (const box of $$('[data-choices]')) {
 const ENDED = {
   paired: 'Your helper is connected',
   locked: 'Too many wrong tries',
-  expired: 'These numbers are too old',
 };
 let host = ''; // the address on show
 let shownLinks = '';
@@ -437,7 +436,16 @@ async function look() {
   $('#look-spin').hidden = false;
   if (!lookedInVain) $('#looking').textContent = 'Looking for their PC…';
   const before = $('input[name=player]:checked');
-  const list = (await call('find')) || [];
+  const all = (await call('find')) || [];
+  const list = all.filter((p) => p.state === 'ready');
+  const others = all.filter((p) => p.state !== 'ready');
+  $('#not-ready').replaceChildren(...others.map((p) => {
+    const row = document.createElement('p');
+    row.append(Object.assign(document.createElement('b'), { textContent: p.address.startsWith(p.name) ? `A PC (${p.name})` : p.name }), p.state === 'old'
+      ? ' has a Navi that is too old. Get the new one there, from haloman363.github.io/navi.'
+      : ' has Navi on, but shows no numbers. Open the Navi window there and choose Helpers. Still no numbers? Press "New numbers" or "Add another helper".');
+    return row;
+  }));
   $('#players').replaceChildren(...list.map((p, i) => {
     const row = document.createElement('label');
     row.className = 'player';
@@ -450,7 +458,7 @@ async function look() {
   }));
   lookedInVain = !list.length;
   $('#look-spin').hidden = !lookedInVain;
-  $('#looking').textContent = list.length ? 'Not the right one?' : 'Still looking. Check that Navi is open on their PC and shows six numbers, and that both PCs use the same home internet.';
+  $('#looking').textContent = list.length ? 'Not the right one?' : others.length ? 'Waiting for the six numbers to show on their PC…' : 'Still looking. Check that Navi is open on their PC and shows six numbers, and that both PCs use the same home internet.';
   if (lookedInVain && page === 'connection' && !state.paired) lookTimer = setTimeout(look, 5000);
   readyToConnect();
   $('#again').disabled = false;

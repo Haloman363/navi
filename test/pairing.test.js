@@ -38,15 +38,30 @@ test('five wrong codes end pairing, and closing the window does too', async (t) 
   assert.ok((await pair(address, next)).error);
 });
 
-test('a PC is found only while it shows a code, and never gives the token away', async (t) => {
+test('a PC is found, says whether it shows a code, and never gives the token away', async (t) => {
   const { server, address } = await start(t);
   const look = () => findPlayers({ port: server.port, own: ['127.0.0.9'] });
-  assert.deepEqual(await look(), []);
+  const seen = async () => (await look()).find((p) => p.address === address).state;
+  assert.equal(await seen(), 'closed');
   server.openPairing();
-  assert.ok((await look()).some((p) => p.address === address));
+  assert.equal(await seen(), 'ready');
   const res = await fetch(`http://${address}/pair`);
   assert.ok(!(await res.text()).includes(token));
   assert.equal(res.headers.get('access-control-allow-origin'), null);
+});
+
+test('a Navi from before the codes is recognised, and other programs are not', async (t) => {
+  let page = `<!doctype html><title>Navi Guide</title>${'x'.repeat(9000)}`;
+  const old = require('node:http').createServer((req, res) => {
+    res.statusCode = req.url === '/' ? 200 : 404;
+    res.end(req.url === '/' ? page : 'Not Found');
+  });
+  await new Promise((resolve) => old.listen(0, '127.0.0.1', resolve));
+  t.after(() => old.close());
+  const look = () => findPlayers({ port: old.address().port, own: ['127.0.0.9'] });
+  assert.deepEqual((await look()).map((p) => p.state), ['old']);
+  page = '<title>Printer</title>';
+  assert.deepEqual(await look(), []);
 });
 
 test('addresses', () => {
