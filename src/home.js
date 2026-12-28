@@ -186,11 +186,31 @@ function renderStatus(dot, words, more) {
 
 // ---- Settings ----
 
+function renderUpdate() {
+  const { status, version, percent, manual } = state.update;
+  const ready = status === 'ready';
+  const words = manual ? `Get Navi ${version}` : `Update to ${version}`;
+  $('#update').hidden = !ready;
+  setText('#update', words);
+  setText('#update-now', ready ? words : 'Check for updates');
+  $('#update-now').hidden = status === 'never';
+  $('#update-now').disabled = status === 'checking' || status === 'loading';
+  $('#update-now').classList.toggle('primary', ready);
+  setText('#update-words', {
+    '': `You have ${state.version}.`,
+    checking: 'Looking for a newer version…',
+    loading: `Downloading ${version}… ${percent || 0}%`,
+    newest: `You have the newest version, ${state.version}.`,
+    failed: 'Could not look or download. Is this PC on the internet? Then try again.',
+    ready: manual ? `Navi ${version} is out. Download it from the website.` : `Navi ${version} is ready. Navi closes for a moment and opens again.`,
+    never: 'This copy of Navi cannot update itself.',
+  }[status]);
+}
+
 function renderSettings(moved) {
   for (const box of $$('[data-set]')) box.checked = Boolean(state.settings[box.dataset.set]);
   setText('#version', `Navi ${state.version}`);
-  $('#update').hidden = !state.update;
-  if (state.update) setText('#update', state.update.manual ? `Get Navi ${state.update.version}` : `Update to ${state.update.version}`);
+  renderUpdate();
   setText('#settings-lead', kind === 'player' ? 'How Navi behaves on this PC.' : 'How Navi works for you.');
   if (moved && page === 'settings' && kind === 'helper') showMoonlight();
 }

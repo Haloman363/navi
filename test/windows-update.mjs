@@ -44,6 +44,8 @@ const inWindow = async (expression) => {
   ws.close();
   return value;
 };
+// Since 0.9.0 there is a button to look at once; pressing it while Navi already looks does nothing.
+await until('the window', 60, () => inWindow("(document.querySelector('#update-now')?.click(), true)"));
 const words = await until('downloading the update', 240, () => inWindow("!document.querySelector('#update').hidden && document.querySelector('#update').textContent"));
 console.log('Button says:', words);
 if (!words.includes(to)) throw new Error(`Expected ${to}`);

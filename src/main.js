@@ -216,33 +216,61 @@ async function getFrame(maxWidth = 1280, quality = 70) {
   }
 }
 
-// Fetches a newer release in the background and installs it when Navi closes. Looks at start and then every few hours,
-// but only while idle() says so: a download must not compete with a game or its stream.
-// onReady gets { version, install, manual }. Calling this again, after a change of role, replaces both functions.
-const updates = { found: null, onReady: null, idle: null };
-function checkForUpdates(onReady, idle) {
-  const first = !updates.onReady;
-  Object.assign(updates, { onReady, idle });
-  if (updates.found) onReady(updates.found);
+// Fetches a newer release and installs it when Navi closes. Looks at start and then every few hours, but only while idle()
+// says so: a download must not compete with a game or its stream. The button in Settings always looks.
+// status: '', 'checking', 'loading' (percent), 'newest', 'failed', 'ready' (version, install, manual) or 'never'.
+const updates = { status: '', onChange: null, idle: null, updater: null };
+function setUpdate(next) {
+  Object.assign(updates, next);
+  updates.onChange();
+}
+const updateState = () => ({ status: updates.status, percent: updates.percent, version: updates.version, manual: updates.manual });
+
+function lookForUpdate() {
+  if (!updates.updater || ['checking', 'loading', 'ready'].includes(updates.status)) return;
+  setUpdate({ status: 'checking' });
+  updates.updater.checkForUpdates().then((result) => {
+    if (!result && updates.status === 'checking') setUpdate({ status: 'failed' });
+  }, () => {}); // reported by 'error'
+}
+
+// Calling this again, after a change of role, replaces both functions.
+function followUpdates(onChange, idle) {
+  const first = !updates.onChange;
+  Object.assign(updates, { onChange, idle });
+  if (!first) return;
   // Unpacked builds have nothing to install over.
-  if (!first || !app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) return;
-  const { autoUpdater } = require('electron-updater');
-  const found = (version, install, manual) => {
-    updates.found = { version, install, manual };
-    updates.onReady(updates.found);
-  };
-  autoUpdater.allowPrerelease = true; // every release so far is a preview
-  autoUpdater.on('error', (err) => console.warn('Update check failed:', err && err.message));
-  if (process.env.PORTABLE_EXECUTABLE_DIR) {
-    // The portable .exe cannot replace itself, so it only says that there is a newer one.
-    autoUpdater.autoDownload = false;
-    autoUpdater.on('update-available', ({ version }) => found(version, () => shell.openExternal('https://haloman363.github.io/navi/'), true));
-  } else {
-    autoUpdater.on('update-downloaded', ({ version }) => found(version, () => autoUpdater.quitAndInstall()));
+  if (!app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) {
+    updates.status = 'never';
+    return;
   }
-  const check = () => updates.idle() && autoUpdater.checkForUpdates().catch(() => {}); // reported by 'error'
-  check();
-  setInterval(check, 4 * 60 * 60 * 1000);
+  const { autoUpdater } = require('electron-updater');
+  const manual = Boolean(process.env.PORTABLE_EXECUTABLE_DIR); // the portable .exe cannot replace itself
+  updates.updater = autoUpdater;
+  autoUpdater.allowPrerelease = true; // every release so far is a preview
+  autoUpdater.autoDownload = !manual;
+  autoUpdater.on('error', (err) => {
+    console.warn('Update check failed:', err && err.message);
+    if (updates.status !== 'ready') setUpdate({ status: 'failed' });
+  });
+  autoUpdater.on('update-not-available', () => setUpdate({ status: 'newest' }));
+  autoUpdater.on('update-available', ({ version }) => setUpdate(manual
+    ? { status: 'ready', version, manual, install: () => shell.openExternal('https://haloman363.github.io/navi/') }
+    : { status: 'loading', percent: 0, version }));
+  autoUpdater.on('download-progress', ({ percent }) => {
+    const whole = Math.floor(percent);
+    if (whole !== updates.percent) setUpdate({ percent: whole });
+  });
+  autoUpdater.on('update-downloaded', ({ version }) => setUpdate({ status: 'ready', version, install: () => autoUpdater.quitAndInstall() }));
+  const look = () => updates.idle() && lookForUpdate();
+  look();
+  setInterval(look, 4 * 60 * 60 * 1000);
+}
+
+// The button: installs what is ready, or looks for something newer.
+function update() {
+  if (updates.status === 'ready') updates.install();
+  else lookForUpdate();
 }
 
 // Navi's own window, the same for the player and the helper.
@@ -313,7 +341,6 @@ function runHome() {
   let touring = !isPaired() && !wasWelcomed('helper');
   // Whoever has not had the introduction gets it from the start, even if an older Navi knows their role.
   if (guideFlagIdx === -1 && (role === 'helper' ? touring : true)) role = undefined;
-  let update = null; // { version, install, manual }
 
   function state() {
     if (role !== 'helper') return { view: 'choose', version: app.getVersion() };
@@ -335,7 +362,7 @@ function runHome() {
       rate: saved.rate || '',
       settings: { updates: readJson('settings.json').updates !== false },
       version: app.getVersion(),
-      update: update && { version: update.version, manual: update.manual },
+      update: updateState(),
     };
   }
 
@@ -654,7 +681,7 @@ function runHome() {
       if (name === 'updates' && typeof value === 'boolean') writeJson('settings.json', { ...readJson('settings.json'), updates: value });
       sendState();
     },
-    update: () => update && update.install(),
+    update,
     show: () => showAgain(),
     find: () => findPlayers(),
     async pair({ address, code }) {
@@ -767,10 +794,7 @@ function runHome() {
     ipcMain.on('control', (event, parts) => {
       if (guideWin && event.sender === guideWin.webContents) control(parts);
     });
-    checkForUpdates((found) => {
-      update = found;
-      sendState();
-    }, () => !stream && !guideWin && readJson('settings.json').updates !== false);
+    followUpdates(sendState, () => !stream && !guideWin && readJson('settings.json').updates !== false);
     handleActions(() => homeWin, actions);
     if (rawLink === null) {
       showHome();
@@ -801,7 +825,6 @@ function runHostMode(firstTime) {
   let pairing = { code: '', status: '' }; // status: how the last code ended, if it did
   let tray = null;
   let shuttingDown = false;
-  let update = null; // { version, install, manual }
   const journalDir = () => path.join(app.getPath('pictures'), 'Navi Journal');
 
   let capture = null; // second-screen mode only
@@ -944,7 +967,7 @@ function runHostMode(firstTime) {
       { label: 'Second-screen mode (run Navi on the helper\'s PC)', type: 'checkbox', checked: isSecond, click: () => switchMode() },
       { label: 'I\'m the helper: draw on another PC', click: becomeHelper },
       toggle('Update automatically', 'updates'),
-      ...(update ? [{ label: `${update.manual ? 'Get' : 'Restart to update to'} Navi ${update.version}`, click: update.install }] : []),
+      ...(updates.status === 'ready' ? [{ label: `${updates.manual ? 'Get' : 'Restart to update to'} Navi ${updates.version}`, click: update }] : []),
       { type: 'separator' },
       {
         label: 'Quit',
@@ -974,7 +997,7 @@ function runHostMode(firstTime) {
       trusted: server.trusted,
       settings: server.settings,
       version: app.getVersion(),
-      update: update && { version: update.version, manual: update.manual },
+      update: updateState(),
     };
   }
 
@@ -1088,7 +1111,7 @@ function runHostMode(firstTime) {
     },
     draw: () => isSecond && drawOverMoonlight(),
     choose: () => capture && capture.choose(),
-    update: () => update && update.install(),
+    update,
     second() {
       if (!isSecond) {
         const choice = dialog.showMessageBoxSync(homeWin, {
@@ -1257,8 +1280,7 @@ function runHostMode(firstTime) {
     }
     server.on('settings', updateTrayMenu);
     server.on('paused', updateTrayMenu);
-    checkForUpdates((found) => {
-      update = found;
+    followUpdates(() => {
       updateTrayMenu();
       sendState();
     }, () => Boolean(server) && server.settings.updates && !server.guides.length);
