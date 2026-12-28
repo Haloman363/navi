@@ -65,6 +65,12 @@
         <div class="line-up-card"><b>Line up with the picture</b><p>Drag the green corners until the frame fits exactly around the picture of their screen. Then your marks land in the right place.</p>
           <div class="actions"><button type="button" class="btn" id="line-up-all">It fills my whole screen</button><button type="button" class="btn primary" id="line-up-done">Done</button></div></div>
       </div>
+      <form id="code-form" class="code-form" hidden>
+        <b>Connect to this PC</b>
+        <label for="code-input">Type the six numbers Navi shows on it. No numbers? Open Navi there and choose Helpers.</label>
+        <div class="inline"><input id="code-input" class="field" inputmode="numeric" maxlength="7" placeholder="123 456" autocomplete="off"><button type="submit" class="btn primary">Connect</button></div>
+        <p id="code-error" class="hint-text" role="alert"></p>
+      </form>
       <div id="stage-message" class="stage-message" aria-live="polite" hidden></div>
     </main>
 

@@ -395,6 +395,29 @@
     return '';
   }
 
+  // Only addresses inside a home: a link must never send the drawing page elsewhere.
+  function isHomeAddress(host) {
+    var m = /^(?:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})|[a-z0-9-]{1,63}\.local)(?::(\d{1,5}))?$/i.exec(String(host || ''));
+    if (!m || (m[5] && (Number(m[5]) < 1 || Number(m[5]) > 65535))) return false;
+    if (!m[1]) return true;
+    var a = Number(m[1]), b = Number(m[2]);
+    if ([a, b, Number(m[3]), Number(m[4])].some(function (n) { return n > 255; })) return false;
+    return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b < 32) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b < 128);
+  }
+
+  // "token", or "token@address,name" when the page does not come from the player's PC itself.
+  function parseLink(hash) {
+    var m = /^#?([^@]*)(?:@([^,]*)(?:,(.*))?)?$/.exec(String(hash || '').trim()) || [];
+    var name = '';
+    try { name = decodeURIComponent(m[3] || '').slice(0, 64); } catch (_) {}
+    return { token: m[1] || '', host: isHomeAddress(m[2]) ? m[2] : '', name: name };
+  }
+
+  function deviceName() {
+    var ua = (root.navigator && root.navigator.userAgent) || '';
+    return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : 'Web browser';
+  }
+
   function connect(role, handlers) {
     var h = handlers || {};
     var token = readToken();
@@ -429,12 +452,14 @@
 
     function open() {
       if (stopped) return;
-      if (!token) {
+      var link = parseLink(token);
+      if (!link.token) {
         failAuth();
         return;
       }
       var proto = (root.location && root.location.protocol === 'https:') ? 'wss://' : 'ws://';
-      var host = root.location ? root.location.host : '';
+      var host = link.host || (root.location ? root.location.host : '');
+      if (link.host) proto = 'ws://';
       try {
         ws = new root.WebSocket(proto + host + '/ws');
       } catch (_) {
@@ -447,7 +472,7 @@
       ws.addEventListener('open', function () {
         retryMs = 600;
         try {
-          ws.send(JSON.stringify({ t: 'hello', token: token, role: role }));
+          ws.send(JSON.stringify({ t: 'hello', token: link.token, role: role }));
         } catch (_) {}
         if (h.onOpen) h.onOpen();
       });
@@ -546,6 +571,9 @@
     COLORS: COLORS,
     fit: fit,
     screenRect: screenRect,
+    isHomeAddress: isHomeAddress,
+    parseLink: parseLink,
+    deviceName: deviceName,
     toScreen: toScreen,
     fromScreen: fromScreen,
     thinPoints: thinPoints,

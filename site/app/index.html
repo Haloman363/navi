@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http:; img-src 'self' data:">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#161918">
+  <title>Navi</title>
+  <meta name="description" content="Help someone with their game, from your phone or browser.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="fairy.svg">
+  <link rel="apple-touch-icon" href="apple.png">
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="ui">
+  <main>
+    <header><img src="fairy.svg" width="44" height="44" alt=""><div><h1>Navi</h1><p>Help someone with their game, from this phone or browser.</p></div></header>
+
+    <p id="note" class="note" role="alert" hidden></p>
+
+    <section id="saved" hidden>
+      <h2>Who are you helping?</h2>
+      <ul id="pcs"></ul>
+    </section>
+
+    <details id="add" class="card" open>
+      <summary>Connect to their PC</summary>
+      <p>On their PC, open Navi and choose <b>I am playing</b>. This device must be on the same home Wi-Fi.</p>
+      <h3>With a phone</h3>
+      <p>Point your camera at the square code on their screen.</p>
+      <h3>Or type what their screen shows</h3>
+      <form id="pair">
+        <label for="address">Address <small>Under "Helper can't connect?"</small></label>
+        <input id="address" class="field" inputmode="decimal" placeholder="192.168.1.20" autocomplete="off" spellcheck="false" required>
+        <label for="code">The six numbers</label>
+        <input id="code" class="field" inputmode="numeric" maxlength="7" placeholder="123 456" autocomplete="off" required>
+        <button type="submit" class="btn primary">Connect</button>
+      </form>
+    </details>
+
+    <section id="install" class="card" hidden>
+      <div><b>Keep Navi on this device</b><p id="install-words">It opens like any other app.</p></div>
+      <button type="button" class="btn" id="install-now" hidden>Install</button>
+    </section>
+    <p class="small">What you send goes straight to their PC over your home network, not through this website. <a href="../">About Navi</a></p>
+  </main>
+  <script src="navi.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

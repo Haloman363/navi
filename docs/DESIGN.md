@@ -44,6 +44,7 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 | `src/main.js` | Electron: overlay window, tray, hotkeys, screen capture, Navi's window for both roles, and the drawing window. |
 | `src/home.html`, `home.js`, `home.css`, `home-preload.js` | Navi's window: "Who are you?", then pages for the player or the helper. `main.js` holds its state. |
 | `src/find.js` | The helper's side of pairing. |
+| `site/app/`, `scripts/site.js` | The installable web app: a list of PCs, and `public/guide.html` built to run away from the player's PC. |
 | `src/game.js` | Notices which game is in front and full screen: a small PowerShell loop on Windows, `xprop` on Linux. |
 | `src/moonlight.js` | Finds, starts and stops the installed Moonlight. |
 | `src/guide-preload.js` | The few app buttons the drawing page gets: hide, other monitor, restart, stop. |
@@ -159,6 +160,10 @@ Plain script defining `Navi` on `globalThis`, also `module.exports` when present
 
 ## Behaviour
 
+- The web app at `haloman363.github.io/navi/app/` is https, and the player's PC is plain http. Chrome and Edge allow that after
+  their "local network" question. Safari and Firefox do not have it, so the app sends them on to the page on the PC, which
+  takes the six numbers itself. The app only connects to addresses inside a home. Its links are `#token@address,name`.
+- `/pair` answers other sites only for the app's origin. Other pages on that same origin could read the app's saved keys.
 - Over a stream, the helper's own mark shows only while drawing; after that the real one is in the picture.
 - When Navi did not open the stream, the helper drags a frame onto the picture once, so that marks land where they should.
 - Control cuts the tool window down to its bar (`setShape`), so the mouse and keyboard reach Moonlight. Navi itself sends no

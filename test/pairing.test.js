@@ -125,3 +125,22 @@ test('a helper paired once is trusted, found again at another address, and can b
   assert.equal((await hello('guide')).ok, false);
   assert.deepEqual(await findTrusted(first.link, device, { own: [] }), { removed: true });
 });
+
+test('only the app on the website may pair from another site', async (t) => {
+  const { server, address } = await start(t);
+  const app = 'https://haloman363.github.io';
+  const call = (origin, options = {}) => fetch(`http://${address}/pair`, { ...options, headers: { Origin: origin, ...options.headers } });
+  const asked = await call(app, { method: 'OPTIONS' });
+  assert.equal(asked.status, 204);
+  assert.equal(asked.headers.get('access-control-allow-origin'), app);
+  assert.match(asked.headers.get('access-control-allow-headers'), /X-Navi-Code/);
+  const code = server.openPairing();
+  const paired = await call(app, { headers: { 'X-Navi-Code': code, 'X-Navi-Device': 'ab'.repeat(8), 'X-Navi-Name': 'Android%20phone' } });
+  assert.equal(paired.headers.get('access-control-allow-origin'), app);
+  assert.match((await paired.json()).token, /^[0-9a-f]{32}$/);
+  assert.equal(server.trusted[0].name, 'Android phone');
+  const evil = await call('https://evil.example', { method: 'OPTIONS' });
+  assert.equal(evil.status, 405);
+  assert.equal(evil.headers.get('access-control-allow-origin'), null);
+  assert.equal((await fetch(`http://${address}/trust`, { headers: { Origin: app } })).headers.get('access-control-allow-origin'), null);
+});

@@ -229,3 +229,13 @@ test('View with a D-pad direction is a reply, either alone is not', () => {
   assert.deepEqual([press(8, 12), press(8, 15), press(8, 13), press(8, 14)], ['ok', 'again', 'where', 'help']);
   assert.deepEqual([press(8), press(12), press(), Navi.padReply([])], [null, null, null, null]);
 });
+
+test('a link only ever leads to an address inside a home', () => {
+  const token = 'ab'.repeat(16);
+  assert.deepEqual(Navi.parseLink(`#${token}`), { token, host: '', name: '' });
+  assert.deepEqual(Navi.parseLink(`#${token}@192.168.1.5:47800,Den%20PC`), { token, host: '192.168.1.5:47800', name: 'Den PC' });
+  assert.equal(Navi.parseLink(`#${token}@evil.example:80`).host, '');
+  assert.equal(Navi.parseLink(`#${token}@192.168.1.5,%`).name, '');
+  for (const ok of ['10.0.0.2', '172.16.0.1:47800', '100.64.0.9', 'den-pc.local:47800']) assert.ok(Navi.isHomeAddress(ok), ok);
+  for (const bad of ['8.8.8.8', '172.32.0.1', '192.168.1.999', '192.168.1.5:99999', '192.168.1.5.evil.com', 'x@10.0.0.1', '', null]) assert.ok(!Navi.isHomeAddress(bad), String(bad));
+});

@@ -1,6 +1,6 @@
 {
   "name": "navi-companion",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Companion overlay and guide tool for Moonlight and Sunshine",
   "license": "MIT",
   "main": "src/main.js",
@@ -9,7 +9,7 @@
     "guide": "electron . --guide",
     "test": "node --test test/*.test.js",
     "dist": "electron-builder",
-    "site": "rm -rf _site && cp -r site _site && cp public/navi.js public/keys.js public/keys.css public/theme.css public/fairy.svg public/frame.svg assets/icon.svg assets/banner.png _site/ && cp -r public/fonts _site/"
+    "site": "node scripts/site.js"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",

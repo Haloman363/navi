@@ -19,6 +19,9 @@ const DEVICE_RE = /^[0-9a-f]{16}$/;
 const MAX_TRUSTED = 50;
 const JPEG_RE = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 
+// The app on Navi's website may pair and look for PCs from there. No other site may read these answers.
+const APP_ORIGIN = 'https://haloman363.github.io';
+
 const FAIRY_COLORS = ['blue', 'gold', 'rose', 'green', 'violet'];
 const CHOICES = {
   color: FAIRY_COLORS,
@@ -673,6 +676,18 @@ function createServer({
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
     };
+
+    if (req.url === '/pair' && req.headers.origin === APP_ORIGIN) {
+      Object.assign(baseHeaders, { 'Access-Control-Allow-Origin': APP_ORIGIN, Vary: 'Origin' });
+      if (req.method === 'OPTIONS') {
+        sendResponse(res, 204, {
+          ...baseHeaders,
+          'Access-Control-Allow-Headers': 'X-Navi-Code, X-Navi-Device, X-Navi-Name',
+          'Access-Control-Allow-Private-Network': 'true',
+        });
+        return;
+      }
+    }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       sendResponse(res, 405, { ...baseHeaders, 'Content-Type': 'text/plain; charset=utf-8' }, 'Method Not Allowed');

@@ -1022,6 +1022,14 @@ function runHostMode(firstTime) {
     return `http://${host}:${server.port}/${to}#${server.token}`;
   }
 
+  // For the camera: the app on the website, which sends browsers that cannot use it on to this PC's own page.
+  // What follows the # is never sent to the website.
+  function appLinkTo(arg) {
+    const link = linkTo(arg);
+    if (!link || arg.to) return link;
+    return `https://haloman363.github.io/navi/app/#${server.token}@${arg.host}:${server.port},${encodeURIComponent(os.hostname().slice(0, 64))}`;
+  }
+
   const actions = {
     state,
     go(to) {
@@ -1040,7 +1048,7 @@ function runHostMode(firstTime) {
       sendState();
     },
     qr(arg) {
-      const link = linkTo(arg);
+      const link = appLinkTo(arg);
       return link && QRCode.toDataURL(link, { width: 408, margin: 2 });
     },
     copy(arg) {

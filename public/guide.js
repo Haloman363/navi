@@ -107,6 +107,36 @@
   var helpActive = false;
   var firstState = true;
 
+  // The app on the website: this page, away from the player's PC.
+  var isApp = document.documentElement.dataset.app !== undefined;
+  if (isApp) {
+    var btnBack = document.getElementById('btn-exit');
+    btnBack.hidden = false;
+    btnBack.addEventListener('click', function () { window.location.href = './'; });
+  }
+
+  // On the PC's own page, a visitor without a link can get in with the numbers on its screen.
+  var codeForm = document.getElementById('code-form');
+  codeForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var say = document.getElementById('code-error');
+    var DEVICE_ID = 'navi.device-id', id = '';
+    try { id = localStorage.getItem(DEVICE_ID) || ''; } catch (_) {}
+    if (!/^[0-9a-f]{16}$/.test(id)) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(8)), function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+      try { localStorage.setItem(DEVICE_ID, id); } catch (_) {}
+    }
+    var code = document.getElementById('code-input').value.replace(/\D/g, '');
+    if (code.length !== 6) { say.textContent = 'Type all six numbers.'; return; }
+    fetch('/pair', { headers: { 'X-Navi-Code': code, 'X-Navi-Device': id, 'X-Navi-Name': encodeURIComponent(Navi.deviceName()) } })
+      .then(function (r) { return r.json().then(function (body) { return { status: r.status, token: body.token }; }); })
+      .then(function (r) {
+        if (r.token) { window.location.hash = r.token; window.location.reload(); return; }
+        say.textContent = r.status === 403 ? 'Those numbers are not right.' : 'That PC is not showing any numbers right now.';
+      })
+      .catch(function () { say.textContent = 'Could not reach that PC.'; });
+  });
+
   if (isOver) {
     // One bar over the game: the panel buttons join the tools, and the status shows only when something is wrong.
     document.querySelector('.dock').appendChild(document.querySelector('.topbar-actions'));
@@ -1649,7 +1679,8 @@
       errorBanner.textContent = message === 'bad pairing link'
         ? 'This link no longer works. Open the new one from the player\'s PC.'
         : message;
-      errorBanner.hidden = false;
+      codeForm.hidden = isApp || isOver;
+      errorBanner.hidden = !codeForm.hidden;
       setStatus('Not connected', 'bad');
       updateStageMessage();
     },

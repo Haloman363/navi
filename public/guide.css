@@ -91,6 +91,8 @@ select.field option { background: var(--card); color: var(--ink); }
 .stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #0f1211; }
 .stage-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .draw-canvas { touch-action: none; cursor: crosshair; }
+.code-form { position: absolute; z-index: 7; left: 50%; top: 50%; translate: -50% -50%; display: grid; gap: 10px; width: min(340px, calc(100% - 24px)); padding: 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: #1d2120; box-shadow: var(--shadow); font-size: 14px; }
+.code-form label { color: var(--muted); line-height: 1.4; }
 .line-up { position: absolute; z-index: 6; border: 2px solid var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 9999px rgba(0, 0, 0, .35); }
 .line-up > i { position: absolute; width: 26px; height: 26px; border: 2px solid #17211d; border-radius: 50%; background: var(--accent); touch-action: none; }
 .line-up > i::after { content: ""; position: absolute; inset: -12px; }

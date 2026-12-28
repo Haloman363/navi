@@ -62,7 +62,9 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
 
 **As the guide**, choose one:
 
-- **Phone or tablet:** scan the QR code.
+- **Phone, tablet or any browser:** scan the QR code, or open [Navi in a browser](https://haloman363.github.io/navi/app/)
+  and type the address and numbers. In Chrome and Edge you can install it, and it asks once to reach your home network.
+  Safari and Firefox go on to a page on the player's PC instead.
 - **PC:** start Navi there too, and choose **I am supporting**. Pick the player's PC, type the code, and press
   **Watch and draw**. Navi starts Moonlight and puts the drawing tools over it. You need the code only the first time: the player's PC then trusts
   yours, even when its address changes.
@@ -108,6 +110,8 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
 
 ## Safety
 
+- **The app on the website** talks to the player's PC directly. The website never gets its address, its key or anything you
+  draw. Only that one site may pair from outside, and only with the numbers on the player's screen.
 - **Network:** keep Navi on a trusted home network or a VPN. Traffic is not encrypted, and anyone with the pairing
   link can see and draw on the player's screen. Do not forward its port to the internet.
 - **Pairing codes** work once, for 10 minutes, and stop after five wrong tries. The player sees every trusted PC in
