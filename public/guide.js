@@ -377,7 +377,7 @@
         if (!entry.stroke.pin && age > Navi.STROKE_LIFE) expired.push(id);
         return;
       }
-      var drawn = Navi.draw(drawCtx, entry.stroke, r, age);
+      var drawn = Navi.draw(drawCtx, entry.stroke, r, age, Navi.sizeOf(sizes.markSize));
       if (!drawn && !entry.stroke.pin) {
         expired.push(id);
         return;
@@ -674,6 +674,7 @@
   var ARRANGE = { hint: 'Hints', card: 'Notes', quests: 'Quests', picture: 'Picture' };
   var arrangeBoxes = {};
   var layout = {};
+  var sizes = {}; // the size settings of the player's Navi
   var realBoxes = {}; // [x, y, w, h] in parts of their screen, measured there
   var held = null; // { name, pointer, size: resizing, from: pointer start, box, place }
 
@@ -686,7 +687,7 @@
     if (realBoxes[name]) return realBoxes[name];
     if (name !== 'hint') return null;
     var at = layout.hint || { x: 0.5, y: btnHintTop.getAttribute('aria-pressed') === 'true' ? 0.1 : 0.9, size: 1 };
-    var w = 0.34 * at.size, h = 0.13 * at.size;
+    var k = Navi.sizeOf(sizes.boxSize) * at.size, w = 0.34 * k, h = 0.13 * k;
     return [Math.max(0, Math.min(1 - w, at.x - w / 2)), Math.max(0, Math.min(1 - h, at.y - h / 2)), w, h];
   }
 
@@ -1492,8 +1493,25 @@
     if (conn) conn.send({ t: 'settings', voice: setVoice.getAttribute('aria-pressed') !== 'true' });
   });
 
+  var sizeInputs = document.querySelectorAll('#sizes input');
+  sizeInputs.forEach(function (el) {
+    el.addEventListener('input', function () {
+      el.nextElementSibling.textContent = el.value + '%';
+      var msg = { t: 'settings' };
+      msg[el.name] = Number(el.value);
+      if (conn) conn.send(msg);
+    });
+  });
+
   function renderMore(msg) {
     var settings = msg.settings || {};
+    sizes = settings;
+    document.getElementById('sizes').hidden = !settings.boxSize; // their Navi is older
+    sizeInputs.forEach(function (el) {
+      if (el.matches(':active')) return; // being dragged
+      el.value = settings[el.name] || 100;
+      el.nextElementSibling.textContent = el.value + '%';
+    });
     setTrail.value = settings.trail || 'sparks';
     setSound.value = settings.sound || 'off';
     setVoice.setAttribute('aria-pressed', settings.voice ? 'true' : 'false');

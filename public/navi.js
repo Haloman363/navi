@@ -4,6 +4,7 @@
   var STROKE_LIFE = 5000;
   var FADE_MS = 1000;
   var HINT_LIFE = 8000;
+  var SIZE = 0.45; // what 100% means on the player's screen
   var MAX_PEN_POINTS = 500;
   var TOKEN_KEY = 'navi.token';
   var COLORS = ['#ffd83d', '#5fd6ff', '#ff7a6b', '#ffffff'];
@@ -184,13 +185,18 @@
     }
   }
 
+  // A size setting as a factor. A Navi before 0.10.0 sends none, and draws at full size.
+  function sizeOf(percent) {
+    return percent ? SIZE * percent / 100 : 1;
+  }
+
   // Where the fairy hovers for a stroke: just off its top left.
-  function perch(stroke, rect) {
+  function perch(stroke, rect, size) {
     var pts = stroke.points;
     var first = pts[0], last = pts[pts.length - 1];
     var px = function (p) { return [rect.x + p[0] * rect.w, rect.y + p[1] * rect.h]; };
     var at = px(stroke.kind === 'circle' ? first : last);
-    var gap = Math.max(34, rect.w * 0.056);
+    var gap = Math.max(34, rect.w * 0.056) * (size || 1);
     if (stroke.kind === 'circle') {
       var edge = px(last);
       gap = Math.hypot(edge[0] - at[0], edge[1] - at[1]) * 0.71 + gap * 0.5;
@@ -284,7 +290,7 @@
     };
   }
 
-  function draw(ctx, stroke, rect, age) {
+  function draw(ctx, stroke, rect, age, size) {
     if (!ctx || !stroke || !rect || rect.w <= 0 || rect.h <= 0) return false;
     var pts = stroke.points;
     if (!Array.isArray(pts) || pts.length === 0) return false;
@@ -292,7 +298,8 @@
     if (alpha <= 0) return false;
 
     var color = safeColor(stroke.color);
-    var base = Math.max(3, Math.min(7, Math.hypot(rect.w, rect.h) * 0.0032));
+    size = size || 1;
+    var base = Math.max(1.5, Math.max(3, Math.min(7, Math.hypot(rect.w, rect.h) * 0.0032)) * size);
     var px = function (p) { return rect.x + p[0] * rect.w; };
     var py = function (p) { return rect.y + p[1] * rect.h; };
 
@@ -326,7 +333,7 @@
         drawDot(ctx, x1, y1, color, base);
       } else {
         var ang = Math.atan2(y2 - y1, x2 - x1);
-        var hl = Math.min(len * 0.72, Math.max(14, Math.min(38, len * 0.28)));
+        var hl = Math.min(len * 0.72, Math.max(14, Math.min(38, len * 0.28)) * size);
         var wx1 = x2 - hl * Math.cos(ang - 0.5);
         var wy1 = y2 - hl * Math.sin(ang - 0.5);
         var wx2 = x2 - hl * Math.cos(ang + 0.5);
@@ -581,6 +588,7 @@
     reducedMotion: reducedMotion,
     draw: draw,
     perch: perch,
+    sizeOf: sizeOf,
     fairy: fairy,
     padReply: padReply,
     play: play,

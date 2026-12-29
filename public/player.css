@@ -60,6 +60,11 @@ html, body.second {
   flex: 0 1 auto;
   width: min(100%, 1100px);
   max-width: none;
+  flex-wrap: wrap; /* large pop-ups: the controller goes below the words */
+}
+
+.second .hint .words {
+  flex-basis: 7em;
 }
 
 /* The game look, without the plain card of ui.css */

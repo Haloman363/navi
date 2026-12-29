@@ -300,7 +300,15 @@
           <label class="row"><span><b>Answer with the controller</b><small>Hold the small button left of the middle (View), then press the plus-shaped button: left for help, up for "Got it", right for "Show me again", down for "Where?".</small></span><span class="switch"><input type="checkbox" role="switch" data-set="pad"><i></i></span></label>
         </div>
 
+        <div class="card rows" id="sizes" data-for="player second">
+          <label class="row"><span><b>Size of pop-ups</b><small>Hints, notes, quests and pictures.</small></span><span class="size"><input type="range" name="boxSize" min="50" max="250" step="10"><output></output></span></label>
+          <label class="row"><span><b>Size of the fairy</b></span><span class="size"><input type="range" name="fairySize" min="50" max="250" step="10"><output></output></span></label>
+          <label class="row"><span><b>Size of drawings</b><small>How thick lines and arrows are.</small></span><span class="size"><input type="range" name="markSize" min="50" max="250" step="10"><output></output></span></label>
+          <div class="row" data-for="player"><div><b>See how it looks</b><small id="size-note" role="status">Shows a hint and the fairy on this screen. Your helper can change these sizes too.</small></div><button type="button" class="btn" id="size-demo">Show me</button></div>
+        </div>
+
         <div class="card rows">
+          <div class="row" data-for="helper"><div><b>Sizes on their screen</b><small>While you help, press More in the drawing tools. Pop-ups, the fairy and drawings each have a size there.</small></div></div>
           <div class="row" data-for="second"><div><b>I am supporting, from this PC</b><small>To draw on their own screen instead, connect to Navi on their PC.</small></div><button type="button" class="btn" data-role="helper">Connect to their PC</button></div>
           <div class="row" data-for="helper"><div><b>Moonlight</b><small id="moonlight-path">Looking for it…</small></div><div class="buttons"><button type="button" class="btn" id="moonlight-change" data-action="locate">Change</button><button type="button" class="btn" id="moonlight-open" data-action="moonlight">Open</button></div></div>
           <div class="row" data-for="player second"><div><b>Adventure journal</b><small>The moments you saved, with pictures.</small></div><button type="button" class="btn" data-action="journal">Open</button></div>

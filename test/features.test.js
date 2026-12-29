@@ -79,14 +79,26 @@ test('quests and settings are checked and survive a restart', async (t) => {
   guide.send({ t: 'quests', show: true, items });
   guide.send({ t: 'quests', show: true, items: [{ text: '', done: true }] });
   guide.send({ t: 'quests', show: true, items: Array(31).fill(items[0]) });
-  guide.send({ t: 'settings', trail: 'stars', sound: 'explosion', pad: false, updates: false, __proto__: { voice: true } });
+  guide.send({ t: 'settings', trail: 'stars', sound: 'explosion', boxSize: 150, fairySize: 1000, markSize: '70', pad: false, updates: false, __proto__: { voice: true } });
   await guide.until(() => guide.last('state').settings.trail === 'stars');
   box.server.setSettings({ color: 'rose', pad: false });
   await box.restart();
   const state = (await box.join('guide')).last('state');
   assert.deepEqual(state.quests, { show: true, items });
   // Guides cannot change the player's own switches; the player can.
-  assert.deepEqual(state.settings, { color: 'rose', trail: 'stars', sound: 'off', voice: false, pad: false, updates: true, safe: true, second: false });
+  assert.deepEqual(state.settings, { color: 'rose', trail: 'stars', sound: 'off', boxSize: 150, fairySize: 100, markSize: 100, voice: false, pad: false, updates: true, safe: true, second: false });
+});
+
+test('what was resized by hand before 0.10.0 keeps its size, once', async (t) => {
+  const box = await setup(t);
+  fs.writeFileSync(path.join(box.dir, 'layout.json'), JSON.stringify({ quests: { x: 0.2, y: 0.2, size: 0.6 }, card: { x: 0.8, y: 0.2, size: 1 } }));
+  fs.rmSync(path.join(box.dir, 'settings.json')); // older versions only wrote it after a change
+  for (let i = 0; i < 2; i += 1) {
+    await box.restart();
+    const { layout } = (await box.join('guide')).last('state');
+    assert.ok(Math.abs(layout.quests.size - 0.6 / 0.45) < 0.001);
+    assert.equal(layout.card.size, 1);
+  }
 });
 
 test('a practised hint returns less and less often, then stops', async (t) => {

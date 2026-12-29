@@ -101,6 +101,9 @@ On a controller, hold **View** and press the D-pad: up for "Got it", right for "
 for help. The game sees those presses too, so you can turn this off in Navi's settings. The fairy's colour, trail and
 sound are there as well.
 
+Pop-ups, the fairy and drawings each have a size. Players change it in Navi's settings, helpers under **More** in the
+drawing tools.
+
 <details>
 <summary><strong>Stop your mouse moving theirs</strong></summary>
 

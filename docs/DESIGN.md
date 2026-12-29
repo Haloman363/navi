@@ -121,7 +121,7 @@ Client to server:
 | `{t:'layout', item, place:{x,y,size}\|null, done}` | Move `hint`, `card`, `quests` or `picture`: its middle, and size 0.5 to 2.5. `null` puts it back. Saved with `done`, else only shown |
 | `{t:'teach', text}`, `{t:'teach.stop', text}` | Say it now, then again after 2, 5, 12 and 30 minutes. Up to 10 at a time, in memory only |
 | `{t:'me', name, color}` | Guide's name, max 20, and fairy colour or `null` for automatic |
-| `{t:'settings', color, trail, sound, voice}` | Any subset. Guides cannot change `pad`, `updates`, `safe` or `second` |
+| `{t:'settings', color, trail, sound, voice, boxSize, fairySize, markSize}` | Any subset. Sizes are 50 to 250 percent in tens. Guides cannot change `pad`, `updates`, `safe` or `second` |
 | `{t:'journal', text}` | Save the player's screen with a caption, max 120 |
 | `{t:'reply', kind}`, `{t:'pause', on}` | Overlay role only: the player's answer, and their Pause button |
 | `{t:'frame'}` | Ask for one screen image; at most one outstanding per client |

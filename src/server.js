@@ -23,18 +23,22 @@ const JPEG_RE = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 const APP_ORIGIN = 'https://haloman363.github.io';
 
 const FAIRY_COLORS = ['blue', 'gold', 'rose', 'green', 'violet'];
+const SIZES = Array.from({ length: 21 }, (_, i) => 50 + i * 10); // percent
 const CHOICES = {
   color: FAIRY_COLORS,
   trail: ['sparks', 'stars', 'none'],
   sound: ['off', 'chime', 'bell'],
+  boxSize: SIZES,
+  fairySize: SIZES,
+  markSize: SIZES,
   voice: [false, true],
   pad: [true, false],
   updates: [true, false],
   safe: [true, false],
   second: [false, true],
 };
-const GUIDE_SETTINGS = ['color', 'trail', 'sound', 'voice']; // the rest is for the player only
-const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', voice: false, pad: true, updates: true, safe: true, second: false };
+const GUIDE_SETTINGS = ['color', 'trail', 'sound', 'voice', 'boxSize', 'fairySize', 'markSize']; // the rest is for the player only
+const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', boxSize: 100, fairySize: 100, markSize: 100, voice: false, pad: true, updates: true, safe: true, second: false };
 
 // A taught hint comes back after each of these gaps, then stops.
 const TEACH_GAPS_MS = [2, 5, 12, 30].map((m) => m * 60000);
@@ -387,7 +391,14 @@ function createServer({
   let seenGame = ''; // the program that is on, as main.js reported it
   const layout = loadLayout(dataDir);
   let boxes = {}; // where things are on the player's screen right now, as the overlay measured them
-  let settings = { ...DEFAULT_SETTINGS, ...pickSettings(loadJson(dataDir, 'settings.json')) };
+  const savedSettings = pickSettings(loadJson(dataDir, 'settings.json'));
+  let settings = { ...DEFAULT_SETTINGS, ...savedSettings };
+  if (!savedSettings.boxSize) {
+    // Up to 0.9.0 everything was drawn 1 / 0.45 times as big. What was resized by hand keeps the size it had.
+    for (const place of Object.values(layout)) if (place.size !== 1) place.size = Math.max(0.5, Math.min(2.5, place.size / 0.45));
+    saveJson(dataDir, 'layout.json', layout);
+    saveJson(dataDir, 'settings.json', { ...loadJson(dataDir, 'settings.json'), boxSize: 100 });
+  }
   let teaching = []; // { text, by, step, due }
   let lastSaid = { text: '', at: 0 };
   let savingMoment = false;

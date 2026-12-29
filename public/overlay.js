@@ -83,6 +83,16 @@
     return fairy;
   }
 
+  // On the player's phone the page is made for reading up close, so 100% is its own size there.
+  function sizeOf(name) {
+    return second ? (settings[name] || 100) / 100 : Navi.sizeOf(settings[name] || 100);
+  }
+
+  function applySizes() {
+    document.body.style.setProperty('--boxes', sizeOf('boxSize'));
+    document.body.style.setProperty('--fairy', sizeOf('fairySize'));
+  }
+
   function resize() {
     var dpr = window.devicePixelRatio || 1;
     viewW = window.innerWidth || 1;
@@ -112,12 +122,13 @@
         return;
       }
       css.right = css.bottom = 'auto';
-      var w = el.offsetWidth || 1, h = el.offsetHeight || 1;
+      var zoom = el.currentCSSZoom || 1; // left and top are zoomed too, offsetWidth is not
+      var w = el.offsetWidth * zoom || 1, h = el.offsetHeight * zoom || 1;
       // All of it stays on the screen, also when the list grows.
       var size = Math.min(place.size, viewW * 0.98 / w, viewH * 0.98 / h);
       var keep = function (at, room, len) { return Math.max(len / 2, Math.min(room - len / 2, at * room)); };
-      css.left = keep(place.x, viewW, w * size) + 'px';
-      css.top = keep(place.y, viewH, h * size) + 'px';
+      css.left = keep(place.x, viewW, w * size) / zoom + 'px';
+      css.top = keep(place.y, viewH, h * size) / zoom + 'px';
       css.transform = 'translate(-50%, -50%) scale(' + size + ')';
     });
     moveFairy();
@@ -155,7 +166,7 @@
     strokes.forEach(function (entry) {
       var fairy = fairyOf(entry.stroke.by), spot = spots.get(fairy);
       if (spot && spot.at > entry.updatedAt) return;
-      var p = Navi.perch(entry.stroke, area());
+      var p = Navi.perch(entry.stroke, area(), (sizeOf('fairySize') + sizeOf('markSize')) / 2);
       spots.set(fairy, { at: entry.updatedAt, x: p[0], y: p[1] });
     });
     fairies.forEach(function (fairy) {
@@ -180,7 +191,7 @@
 
     strokes.forEach(function (entry, id) {
       var age = now - entry.updatedAt;
-      var drawn = Navi.draw(ctx, entry.stroke, rect, age);
+      var drawn = Navi.draw(ctx, entry.stroke, rect, age, sizeOf('markSize'));
       if (!drawn && !entry.stroke.pin) {
         expired.push(id);
         return;
@@ -398,6 +409,7 @@
     onState: function (msg) {
       var wasPaused = paused;
       settings = msg.settings || {};
+      applySizes();
       guides = Array.isArray(msg.guideList) ? msg.guideList : [];
       paused = Boolean(msg.paused);
       document.body.classList.toggle('hint-top', Boolean(msg.hintTop));
@@ -426,7 +438,7 @@
       layout = msg.layout || {};
       applyLayout();
       moveFairy();
-      syncVisible();
+      kickDraw(); // pinned marks may have a new size
     },
     onLayout: function (next) {
       layout = next || {};

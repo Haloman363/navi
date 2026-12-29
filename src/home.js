@@ -209,11 +209,27 @@ function renderUpdate() {
 
 function renderSettings(moved) {
   for (const box of $$('[data-set]')) box.checked = Boolean(state.settings[box.dataset.set]);
+  for (const input of $$('#sizes input')) {
+    if (input.matches(':active')) continue; // being dragged
+    input.value = state.settings[input.name] || 100;
+    input.nextElementSibling.textContent = `${input.value}%`;
+  }
   setText('#version', `Navi ${state.version}`);
   renderUpdate();
   setText('#settings-lead', kind === 'player' ? 'How Navi behaves on this PC.' : 'How Navi works for you.');
   if (moved && page === 'settings' && kind === 'helper') showMoonlight();
 }
+
+for (const input of $$('#sizes input')) {
+  input.addEventListener('input', () => {
+    input.nextElementSibling.textContent = `${input.value}%`;
+    call('set', { name: input.name, value: Number(input.value) });
+  });
+}
+$('#size-demo').addEventListener('click', async () => {
+  const { ok } = await call('demo');
+  setText('#size-note', ok ? 'Look at the top and the bottom of this screen.' : 'Navi is paused right now, so nothing can appear.');
+});
 
 async function showMoonlight() {
   const { path } = await call('where');

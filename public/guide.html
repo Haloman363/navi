@@ -280,6 +280,14 @@
             <label class="row" for="set-sound"><span>Hint sound</span><select id="set-sound" class="field"><option value="off">Off</option><option value="chime">Chime</option><option value="bell">Bell</option></select></label>
             <button id="set-voice" type="button" class="toggle" aria-pressed="false">Read hints aloud</button>
           </div>
+
+          <div class="group" id="sizes" hidden>
+            <h3>Sizes on their screen</h3>
+            <p class="hint-text">To resize just one box, use the Move tool.</p>
+            <label class="row" for="size-box"><span>Pop-ups</span><span class="size"><input id="size-box" name="boxSize" type="range" min="50" max="250" step="10" value="100"><output for="size-box">100%</output></span></label>
+            <label class="row" for="size-fairy"><span>Fairy</span><span class="size"><input id="size-fairy" name="fairySize" type="range" min="50" max="250" step="10" value="100"><output for="size-fairy">100%</output></span></label>
+            <label class="row" for="size-mark"><span>Drawings</span><span class="size"><input id="size-mark" name="markSize" type="range" min="50" max="250" step="10" value="100"><output for="size-mark">100%</output></span></label>
+          </div>
         </div>
       </aside>
 

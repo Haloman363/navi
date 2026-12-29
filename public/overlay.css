@@ -43,8 +43,30 @@ html, body {
   opacity: 0;
 }
 
+/* --boxes and --fairy come from the size settings, see overlay.js */
 .fairy {
-  --size: clamp(64px, 6.4vw, 130px);
+  --size: calc(clamp(64px, 6.4vw, 130px) * var(--fairy, 1));
+  --spark-size: calc(9px * var(--fairy, 1));
+}
+
+.fairy > b {
+  font-size: calc(16px * max(.8, var(--fairy, 1)));
+}
+
+.hint,
+.card,
+.toast,
+.cheer > b {
+  zoom: var(--boxes, 1);
+}
+
+/* Smaller than this, a picture shows nothing */
+.picture {
+  zoom: min(1.5, var(--boxes, 1) * 1.5);
+}
+
+.second .picture {
+  zoom: 1;
 }
 
 .card {
