@@ -23,6 +23,11 @@ Navi is a companion app that runs **beside** Moonlight and Sunshine. It contains
 - **Never hide.** Navi does not disguise itself or avoid screen capture. With anti-cheat around, it steps aside.
 - **Second-screen mode** (`settings.second`) runs the same server on the helper's PC, without an overlay window. The
   picture comes from the Moonlight window only, never the whole desktop, unless the helper picks that on Wayland.
+- **A stream in a window** (`src/follow.js`): Moonlight opens windowed, and the drawing window follows it. Windows is asked
+  through PowerShell, Linux through `xwininfo`, for which Moonlight is started under XWayland. If the window is not found
+  in 8 s, the tools cover the screen and are lined up by hand.
+- **Speed on Windows:** nothing of Navi is in front while someone plays, so the player's side asks for high priority
+  (`comeFirst` in `src/main.js`). `test/windows-speed.test.js` times marks while every core is busy.
 - **Safe mode** (`settings.safe`, on by default) looks at the list of running programs at start and every 10 s. While a
   known anti-cheat runs, the overlay window is destroyed, shortcuts are released, and the server acts as if paused.
 - **One app, two roles.** The first start asks who you are and keeps the answer in `role.json`. The helper's side runs no
@@ -126,6 +131,7 @@ Client to server:
 | `{t:'reply', kind}`, `{t:'pause', on}` | Overlay role only: the player's answer, and their Pause button |
 | `{t:'frame'}` | Ask for one screen image; at most one outstanding per client |
 | `{t:'visible', on}` | Overlay role only |
+| `{t:'drawn', id}` | Overlay role only: a new mark is on the screen. Passed on to guides, which time it |
 | `{t:'boxes', boxes:{item:[x,y,w,h]}}` | Overlay role only: where things are now. Passed on to guides, for the Move tool |
 
 `id` is 1..64 chars, `color` is `#rrggbb`. Only role `guide` may send anything other than `visible`, `reply` and `pause`, plus `frame` in second-screen mode.

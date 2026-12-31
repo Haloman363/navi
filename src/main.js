@@ -24,10 +24,13 @@ const { addToJournal } = require('./journal');
 const { checkAntiCheat } = require('./anticheat');
 const { createCapture } = require('./capture');
 const { watchGame } = require('./game');
+const { followWindow } = require('./follow');
+const { createAutostart } = require('./autostart');
 const { findPlayers, findTrusted, lanAddresses, pair } = require('./find');
 const { cleanEnv, findMoonlight, listApps, startStream } = require('./moonlight');
 
 const guideFlagIdx = process.argv.indexOf('--guide');
+const quiet = process.argv.includes('--quiet'); // started together with the PC
 
 const dataFile = (name) => path.join(app.getPath('userData'), name);
 
@@ -64,6 +67,22 @@ function setWelcomed(role, done) {
 const isSecond = guideFlagIdx === -1 && readJson('settings.json').second === true;
 
 if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher'); // spoken hints
+
+// While someone plays, none of Navi's windows is in front, and Windows then gives it what the game leaves over: marks
+// came up to 0.4 s late. Navi needs very little, but it needs it at once.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features', 'UseEcoQoSForBackgroundProcess,CalculateNativeWinOcclusion');
+function comeFirst() {
+  if (process.platform !== 'win32') return;
+  for (const { pid } of app.getAppMetrics()) {
+    try {
+      os.setPriority(pid, os.constants.priority.PRIORITY_HIGH);
+    } catch {
+      // It has just ended.
+    }
+  }
+}
 
 // Whatever started Navi may have stopped listening; that is no reason to stop too.
 for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
@@ -335,6 +354,7 @@ function runHome() {
   let streamAgain = false;
   let stopped = false; // on purpose
   let watching = ''; // 'starting' or 'on'
+  const autostart = createAutostart(app);
 
   const isPaired = () => Boolean(parsePairingLink(saved.link));
   let page = isPaired() ? 'watch' : 'connection';
@@ -360,7 +380,8 @@ function runHome() {
       app: saved.app,
       size: saved.size || '',
       rate: saved.rate || '',
-      settings: { updates: readJson('settings.json').updates !== false },
+      windowed: saved.windowed === true,
+      settings: { updates: readJson('settings.json').updates !== false, autostart: autostart.on },
       version: app.getVersion(),
       update: updateState(),
     };
@@ -456,8 +477,8 @@ function runHome() {
     return {};
   }
 
-  // size: the stream's, when Navi started it
-  function openGuide(over, size) {
+  // size: the stream's, when Navi started it. pid: that Moonlight, when it has a window of its own to follow.
+  function openGuide(over, size, pid) {
     const parsed = parsePairingLink(saved.link);
     if (!parsed) return;
     globalShortcut.unregisterAll();
@@ -467,7 +488,7 @@ function runHome() {
     const place = homeWin ? screen.getDisplayMatching(homeWin.getBounds()).bounds : screen.getPrimaryDisplay().bounds;
     const win = new BrowserWindow({
       ...(over
-        ? { ...place, transparent: true, frame: false, fullscreen: true, alwaysOnTop: true, hasShadow: false }
+        ? { ...place, transparent: true, frame: false, hasShadow: false, ...(pid ? { show: false, skipTaskbar: true, resizable: false } : { fullscreen: true, alwaysOnTop: true }) }
         : { width: 1200, height: 800, autoHideMenuBar: true, backgroundColor: '#161918' }),
       title: 'Navi',
       icon: path.join(__dirname, '..', 'public', 'tray.png'),
@@ -477,7 +498,7 @@ function runHome() {
               preload: path.join(__dirname, 'guide-preload.js'),
               additionalArguments: [
                 ...(size ? ['--navi-streaming'] : []),
-                ...(screen.getAllDisplays().length > 1 ? ['--navi-monitors'] : []),
+                ...(!pid && screen.getAllDisplays().length > 1 ? ['--navi-monitors'] : []),
               ],
             }
           : {}),
@@ -488,7 +509,7 @@ function runHome() {
     });
     guideWin = win;
     controlling = false;
-    if (over) win.setAlwaysOnTop(true, 'screen-saver');
+    if (over && !pid) win.setAlwaysOnTop(true, 'screen-saver');
     updateTray();
     blockExternalNavigation(win, parsed.origin);
     let failed = '';
@@ -519,7 +540,8 @@ function runHome() {
     // An active fullscreen window outranks "always on top", and Moonlight takes the focus as it opens.
     // So the tools ask for it, now and until the stream has settled.
     let asks = 0;
-    const claim = setInterval(() => {
+    if (pid) follow(win, pid);
+    const claim = pid ? null : setInterval(() => {
       asks += 1;
       if (win.isDestroyed() || asks > 8) {
         clearInterval(claim);
@@ -542,6 +564,48 @@ function runHome() {
     }
   }
 
+  // Keeps the drawing window over Moonlight's window.
+  function follow(win, pid) {
+    let found = false;
+    let away = false; // hidden together with Moonlight, not by the helper
+    const own = () => win.getNativeWindowHandle().readUInt32LE(0);
+    const stop = followWindow({ pid, own: () => (win.isDestroyed() ? 0 : own()) }, (place) => {
+      if (win.isDestroyed()) return;
+      if (!place) {
+        if (found && win.isVisible()) {
+          away = true;
+          win.hide();
+        }
+        return;
+      }
+      const pixels = { x: place.x, y: place.y, width: place.width, height: place.height };
+      const scale = screen.getPrimaryDisplay().scaleFactor;
+      const bounds = process.platform === 'win32'
+        ? screen.screenToDipRect(null, pixels)
+        : Object.fromEntries(Object.entries(pixels).map(([k, v]) => [k, Math.round(v / scale)]));
+      win.setBounds(bounds);
+      if (win.isAlwaysOnTop() !== place.front) win.setAlwaysOnTop(place.front, 'screen-saver'); // or it would cover other programs
+      if (!found) {
+        found = true;
+        clearTimeout(lost);
+        win.show();
+        win.focus();
+      } else if (away) {
+        away = false;
+        win.showInactive();
+      }
+      win.setBounds(bounds); // some desktops choose a place of their own for a window that has just opened
+    });
+    // Not every system tells. Then the tools cover the screen, and are lined up with the picture by hand.
+    const lost = setTimeout(() => {
+      if (!found && guideWin === win) openGuide(true);
+    }, 8000);
+    win.on('closed', () => {
+      clearTimeout(lost);
+      stop();
+    });
+  }
+
   async function watch() {
     const parsed = parsePairingLink(saved.link);
     if (!parsed || stream) return {};
@@ -555,7 +619,7 @@ function runHome() {
     const mine = startStream(command, new URL(parsed.link).hostname, name, saved, {
       onReady(size) {
         watching = 'on';
-        openGuide(true, size);
+        openGuide(true, size, saved.windowed ? mine.pid : undefined);
         sendState();
       },
       onEnd(why) {
@@ -623,7 +687,7 @@ function runHome() {
       if (!command) return { missing: true };
       return parsed ? listApps(command, new URL(parsed.link).hostname) : {};
     },
-    async watch({ app: name, size, rate }) {
+    async watch({ app: name, size, rate, windowed }) {
       if (typeof name !== 'string' || !name || name.startsWith('-') || name.length > 200) return { error: 'Choose what to watch.' };
       if (name !== 'Desktop' && name !== saved.app) {
         const choice = dialog.showMessageBoxSync(homeWin, {
@@ -635,7 +699,7 @@ function runHome() {
         });
         if (choice !== 0) return {};
       }
-      save({ app: name, size: String(size || ''), rate: String(rate || '') });
+      save({ app: name, size: String(size || ''), rate: String(rate || ''), windowed: windowed === true });
       const { error: problem } = await reach();
       return problem === undefined ? watch() : { error: problem };
     },
@@ -678,6 +742,7 @@ function runHome() {
       sendState();
     },
     set({ name, value }) {
+      if (name === 'autostart') autostart.set(value === true);
       if (name === 'updates' && typeof value === 'boolean') writeJson('settings.json', { ...readJson('settings.json'), updates: value });
       sendState();
     },
@@ -797,7 +862,8 @@ function runHome() {
     followUpdates(sendState, () => !stream && !guideWin && readJson('settings.json').updates !== false);
     handleActions(() => homeWin, actions);
     if (rawLink === null) {
-      showHome();
+      if (quiet && role) updateTray();
+      else showHome();
       return;
     }
     const parsed = parsePairingLink(rawLink);
@@ -825,6 +891,7 @@ function runHostMode(firstTime) {
   let pairing = { code: '', status: '' }; // status: how the last code ended, if it did
   let tray = null;
   let shuttingDown = false;
+  const autostart = createAutostart(app);
   const journalDir = () => path.join(app.getPath('pictures'), 'Navi Journal');
 
   let capture = null; // second-screen mode only
@@ -995,7 +1062,7 @@ function runHostMode(firstTime) {
       blocked: safeName,
       guides: server.guides,
       trusted: server.trusted,
-      settings: server.settings,
+      settings: { ...server.settings, autostart: autostart.on },
       version: app.getVersion(),
       update: updateState(),
     };
@@ -1080,7 +1147,8 @@ function runHostMode(firstTime) {
     },
     pause: (on) => server && server.setPaused(on === true),
     set({ name, value }) {
-      if (server && name !== 'second' && Object.hasOwn(CHOICES, name)) server.setSettings({ [name]: value });
+      if (name === 'autostart') autostart.set(value === true);
+      else if (server && name !== 'second' && Object.hasOwn(CHOICES, name)) server.setSettings({ [name]: value });
       sendState();
     },
     tour(on) {
@@ -1158,6 +1226,7 @@ function runHostMode(firstTime) {
     blockExternalNavigation(overlay, origin);
     overlay.loadURL(`${origin}/overlay#${server.token}`);
     overlay.once('ready-to-show', () => markGamescopeOverlay(overlay));
+    overlay.webContents.on('did-finish-load', comeFirst);
     overlay.on('closed', () => {
       overlay = null;
     });
@@ -1295,7 +1364,7 @@ function runHostMode(firstTime) {
     }
 
     // Whoever opens Navi wants to see it. In Steam's game mode it would cover the game.
-    if (isFirstLaunch || firstTime || !isGamescope()) showHome();
+    if (isFirstLaunch || firstTime || (!quiet && !isGamescope())) showHome();
   });
 }
 

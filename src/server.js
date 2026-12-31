@@ -855,6 +855,8 @@ function createServer({
           reply(msg.kind); // from the controller, or the player's page
         } else if (msg.t === 'pause' && typeof msg.on === 'boolean') {
           emitter.setPaused(msg.on);
+        } else if (msg.t === 'drawn' && isId(msg.id)) {
+          for (const c of clients) if (c.role === 'guide') sendJson(c, { t: 'drawn', id: msg.id });
         } else if (msg.t === 'frame' && secondScreen) {
           handleFrame(client);
         } else if (msg.t === 'boxes' && isPlainObject(msg.boxes)) {

@@ -1,6 +1,6 @@
 {
   "name": "navi-companion",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Companion overlay and guide tool for Moonlight and Sunshine",
   "license": "MIT",
   "main": "src/main.js",
@@ -40,7 +40,8 @@
       ]
     },
     "nsis": {
-      "artifactName": "Navi-Setup-${version}.${ext}"
+      "artifactName": "Navi-Setup-${version}.${ext}",
+      "include": "build/installer.nsh"
     },
     "portable": {
       "artifactName": "Navi-Portable-${version}.${ext}"

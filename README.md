@@ -66,7 +66,7 @@ mean, and a fairy flies to that spot on their screen. It runs beside [Moonlight]
   and type the address and numbers. In Chrome and Edge you can install it, and it asks once to reach your home network.
   Safari and Firefox go on to a page on the player's PC instead.
 - **PC:** start Navi there too, and choose **I am supporting**. Pick the player's PC, type the code, and press
-  **Watch and draw**. Navi starts Moonlight and puts the drawing tools over it. You need the code only the first time: the player's PC then trusts
+  **Watch and draw**, full screen or in a window. Navi starts Moonlight and puts the drawing tools over it. You need the code only the first time: the player's PC then trusts
   yours, even when its address changes.
 
 Moonlight must be installed, and paired with that PC once in Moonlight itself. If you start a stream on your own, use a
@@ -103,6 +103,8 @@ sound are there as well.
 
 Pop-ups, the fairy and drawings each have a size. Players change it in Navi's settings, helpers under **More** in the
 drawing tools.
+
+Navi can start together with the PC, out of sight. You choose that during setup or in Settings.
 
 <details>
 <summary><strong>Stop your mouse moving theirs</strong></summary>

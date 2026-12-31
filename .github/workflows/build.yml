@@ -32,7 +32,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test test/game.test.js # sees a real full-screen window on Windows
+      - run: node --test --test-concurrency=1 test/game.test.js test/follow.test.js test/windows-speed.test.js # real windows, on Windows
       - run: npx electron-builder --publish never
       - uses: actions/upload-artifact@v4
         with:

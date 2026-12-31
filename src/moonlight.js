@@ -50,6 +50,17 @@ function reason(log) {
   return lines.length ? lines[lines.length - 1].replace(/^.*Qt Critical:\s*/, '').trim().slice(0, 200) : '';
 }
 
+// Moonlight's window can only be followed under X11 (follow.js), so there it may not use Wayland. Changes the command.
+function inX11([file, ...args]) {
+  if (WINDOWS) return { command: [file, ...args], env: cleanEnv() };
+  const settings = { QT_QPA_PLATFORM: 'xcb', SDL_VIDEODRIVER: 'x11', SDL_VIDEO_DRIVER: 'x11' };
+  const env = { ...cleanEnv(), ...settings };
+  delete env.WAYLAND_DISPLAY;
+  if (args[0] !== 'run') return { command: [file, ...args], env };
+  const flags = Object.entries(settings).map(([name, value]) => `--env=${name}=${value}`);
+  return { command: [file, 'run', '--socket=x11', '--nosocket=wayland', ...flags, ...args.slice(1)], env: cleanEnv() };
+}
+
 // Resolves to { apps } or { error, unpaired }.
 async function listApps([file, ...args], host) {
   const { ok, stdout, stderr } = await run(file, [...args, 'list', host], 25000);
@@ -59,10 +70,10 @@ async function listApps([file, ...args], host) {
   return { error: reason(stderr) || 'Moonlight could not reach this PC. Is Sunshine running there?' };
 }
 
-function streamArgs(host, app, { size, rate } = {}) {
+function streamArgs(host, app, { size, rate, windowed } = {}) {
   return [
     'stream', host, app,
-    '--display-mode', 'borderless',
+    '--display-mode', windowed ? 'windowed' : 'borderless',
     '--capture-system-keys', 'never', // or Navi's own shortcut would go to the player
     '--absolute-mouse', // in Control, the pointer can still leave for the drawing tools
     '--no-mute-on-focus-loss', // the drawing tools have the focus
@@ -90,8 +101,9 @@ function lastDescendants(pid) {
 }
 
 // onReady({ w, h }) runs when the picture arrives, onEnd(reason) when Moonlight has closed, for whatever cause.
-function startStream([file, ...args], host, app, options, { onReady, onEnd }) {
-  const child = spawn(file, [...args, ...streamArgs(host, app, options)], { env: cleanEnv(), stdio: ['ignore', 'ignore', 'pipe'] });
+function startStream(moonlight, host, app, options, { onReady, onEnd }) {
+  const { command: [file, ...args], env } = options.windowed ? inX11(moonlight) : { command: moonlight, env: cleanEnv() };
+  const child = spawn(file, [...args, ...streamArgs(host, app, options)], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   let tail = '';
   let size = null;
   let ready = false;
@@ -119,6 +131,7 @@ function startStream([file, ...args], host, app, options, { onReady, onEnd }) {
   child.on('close', () => end(reason(tail)));
 
   return {
+    pid: child.pid,
     // Asks Moonlight to close, so the player's PC hears of it, and insists after a while.
     stop() {
       if (ended || killer || !child.pid) return;
@@ -138,4 +151,4 @@ function startStream([file, ...args], host, app, options, { onReady, onEnd }) {
   };
 }
 
-module.exports = { findMoonlight, listApps, startStream, streamArgs, reason, cleanEnv, SIZES, RATES };
+module.exports = { findMoonlight, inX11, listApps, startStream, streamArgs, reason, cleanEnv, SIZES, RATES };

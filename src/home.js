@@ -209,6 +209,7 @@ function renderUpdate() {
 
 function renderSettings(moved) {
   for (const box of $$('[data-set]')) box.checked = Boolean(state.settings[box.dataset.set]);
+  for (const row of $$('[data-autostart]')) row.hidden = state.settings.autostart === undefined;
   for (const input of $$('#sizes input')) {
     if (input.matches(':active')) continue; // being dragged
     input.value = state.settings[input.name] || 100;
@@ -406,6 +407,7 @@ function renderHelper(moved) {
     moonlight = '';
     $('#size').value = state.size;
     $('#rate').value = state.rate;
+    $(`#shape [value=${state.windowed ? 'window' : 'full'}]`).checked = true;
     fillApps(['Desktop'], state.app);
     loadApps(state.app);
   }
@@ -570,7 +572,7 @@ $('#pair').addEventListener('submit', async (event) => {
 });
 $('#watch').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const { error } = await call('watch', { app: $('#app').value, size: $('#size').value, rate: $('#rate').value });
+  const { error } = await call('watch', { app: $('#app').value, size: $('#size').value, rate: $('#rate').value, windowed: $('#shape [value=window]').checked });
   showError(error);
 });
 $('#retry').addEventListener('click', () => loadApps());

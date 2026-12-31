@@ -447,12 +447,15 @@
     onStroke: function (msg) {
       if (paused || !msg.id) return;
       var now = performance.now();
-      if (!strokes.has(msg.id)) Navi.play(settings.sound);
+      var isNew = !strokes.has(msg.id);
+      if (isNew) Navi.play(settings.sound);
       strokes.set(msg.id, { stroke: msg, updatedAt: now });
       recent = recent.filter(function (r) { return r.stroke.id !== msg.id; }).slice(-19);
       recent.push({ stroke: msg, at: now });
       moveFairy();
       kickDraw();
+      // On show, or as good as: told after the first frame that has it.
+      if (isNew) requestAnimationFrame(function () { setTimeout(function () { conn.send({ t: 'drawn', id: msg.id }); }, 0); });
     },
     onRemove: function (id) {
       recent = recent.filter(function (r) { return r.stroke.id !== id; });

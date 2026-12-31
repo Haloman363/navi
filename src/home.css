@@ -78,6 +78,7 @@ section > .error, section > .notice { margin-bottom: 14px; }
 label.row { cursor: pointer; }
 .row > :first-child { min-width: 0; }
 .row b { display: block; }
+.row small b { display: inline; }
 .row small { display: block; margin-top: 1px; max-width: 58ch; color: var(--muted); font-size: 13px; text-wrap: pretty; }
 fieldset.row { position: relative; }
 fieldset.row legend { float: left; padding: 0; font-weight: 600; }
@@ -296,3 +297,10 @@ kbd { display: inline-block; min-width: 24px; margin-left: 4px; padding: 2px 6px
 #turn-off { width: 100%; min-height: 32px; margin-top: 12px; font-size: 13px; }
 #code-step.waiting > :not(#code-wait) { opacity: .45; }
 #code-wait { margin-top: 10px; }
+
+/* A choice at the end of the introduction */
+.tour-switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: min(100%, 440px); margin-top: 18px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-card); background: var(--card); text-align: left; cursor: pointer; }
+.tour-switch b { display: block; }
+.tour-switch small { display: block; margin-top: 1px; color: var(--muted); font-size: 13px; }
+#shape .segments { width: fit-content; }
+#shape legend { margin-bottom: 6px; padding: 0; font-size: 13px; font-weight: 500; color: #c9d1cd; }

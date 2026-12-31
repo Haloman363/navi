@@ -501,6 +501,7 @@
           case 'stroke': if (h.onStroke) h.onStroke(msg); break;
           case 'layout': if (h.onLayout) h.onLayout(msg.layout); break;
           case 'boxes': if (h.onBoxes) h.onBoxes(msg.boxes); break;
+          case 'drawn': if (h.onDrawn) h.onDrawn(msg.id); break;
           case 'remove': if (h.onRemove) h.onRemove(msg.id); break;
           case 'clear': if (h.onClear) h.onClear(); break;
           case 'say': if (h.onSay) h.onSay(msg); break;

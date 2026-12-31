@@ -34,7 +34,7 @@
 /* The fairy. Its sparks chase the same spot a little later, which makes the trail. */
 .fairy { position: absolute; inset: 0; overflow: hidden; pointer-events: none; --size: 84px; --spark-size: 9px; transition: opacity .3s; }
 .fairy.gone { opacity: 0; }
-.fairy > * { position: absolute; left: 0; top: 0; translate: var(--x) var(--y); transition: translate .7s cubic-bezier(.3, .1, .2, 1); }
+.fairy > * { position: absolute; left: 0; top: 0; translate: var(--x) var(--y); transition: translate .45s cubic-bezier(.3, .1, .2, 1); }
 .fairy > img { width: var(--size); height: var(--size); margin: calc(var(--size) * -.53) 0 0 calc(var(--size) * -.5); animation: fairy-bob 1.6s ease-in-out infinite alternate; }
 .fairy > i { width: var(--spark-size); height: var(--spark-size); margin: calc(var(--spark-size) * -.45); border-radius: 50%; background: var(--spark, #bff1ff); }
 .fairy > i:nth-of-type(1) { transition-delay: .06s; }

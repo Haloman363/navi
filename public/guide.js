@@ -10,7 +10,7 @@
   var STREAM_KEY = 'navi.streamSize';
   var BASE_TITLE = 'Navi Guide';
   var FRAME_INTERVAL_MS = 500;
-  var SEND_INTERVAL_MS = 34;
+  var SEND_INTERVAL_MS = 16;
   var TAP_THRESHOLD_PX = 8;
   var ECHO_MS = 250;
 
@@ -455,6 +455,7 @@
     stroke.points = payload.points;
 
     var now = performance.now();
+    if (!activeLastSentAt || stroke.id !== timed.id) timed = { id: stroke.id, at: now };
     if (force || now - activeLastSentAt >= SEND_INTERVAL_MS) {
       clearSendTimer();
       activeLastSentAt = now;
@@ -468,6 +469,18 @@
         }
       }, wait);
     }
+  }
+
+  // How long a mark takes to their screen and back, so that a slow PC or network can be told from a slow picture.
+  var timed = { id: '', at: 0 };
+  var delays = [];
+  function showDelay(id) {
+    if (id !== timed.id || !timed.at) return;
+    delays = delays.concat(performance.now() - timed.at).slice(-10);
+    timed.at = 0;
+    var ms = Math.round(delays.slice().sort(function (a, b) { return a - b; })[delays.length >> 1]);
+    document.getElementById('delay').textContent = 'Your marks reach their screen in about ' + ms + ' ms' +
+      (ms > 150 ? '. That is slow: their PC or network is very busy.' : '.');
   }
 
   function rememberOwnStroke(id) {
@@ -1629,6 +1642,7 @@
       renderStrokes(performance.now());
       updateStageMessage();
     },
+    onDrawn: showDelay,
     onStroke: function (msg) {
       if (paused || !msg.id) return;
       strokes.set(msg.id, { stroke: msg, updatedAt: performance.now() });

@@ -85,6 +85,7 @@
         <h1 tabindex="-1">You're ready to play</h1>
         <p>Now start your game. This window closes, but Navi stays on, so your helper can still see your screen.</p>
         <p><b>Finished playing?</b> Open Navi again and press <b>Turn Navi off</b>. To stop sharing for a moment, press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd> together.</p>
+        <label class="tour-switch" data-autostart><span><b>Start Navi with this PC</b><small>Then your helper can join without you opening it. Navi stays out of sight by the clock.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="autostart"><i></i></span></label>
       </article>
 
       <article data-tour="helper">
@@ -100,6 +101,7 @@
           <li><b>Drag</b> to draw. It fades by itself.</li>
           <li><b>Type</b> a hint. You can add a picture of the button to press.</li>
         </ul>
+        <label class="tour-switch" data-autostart><span><b>Start Navi with this PC</b><small>It waits by the clock, ready to help.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="autostart"><i></i></span></label>
       </article>
     </div>
     <footer><button type="button" id="tour-back" class="btn">Back</button><div id="tour-dots" role="img"></div><button type="button" id="tour-next" class="btn primary big">Next</button></footer>
@@ -146,6 +148,9 @@
             <div class="pc"><span class="tile"><svg><use href="#i-screen"/></svg></span><div><b class="pc-name"></b><small>Ready when you are</small></div></div>
             <form id="watch">
               <div class="wide"><label for="app">What to watch</label><select id="app" class="field"></select></div>
+              <fieldset class="wide" id="shape"><legend>Open it</legend><div class="segments">
+                <label><input type="radio" name="shape" value="full">Full screen</label><label><input type="radio" name="shape" value="window">In a window</label>
+              </div></fieldset>
               <div class="wide foot">
                 <i id="app-spin" class="spin"></i><p id="app-note" class="hint-text" role="status"></p>
                 <button type="button" id="retry" class="btn ghost" hidden>Try again</button>
@@ -313,6 +318,7 @@
           <div class="row" data-for="helper"><div><b>Moonlight</b><small id="moonlight-path">Looking for it…</small></div><div class="buttons"><button type="button" class="btn" id="moonlight-change" data-action="locate">Change</button><button type="button" class="btn" id="moonlight-open" data-action="moonlight">Open</button></div></div>
           <div class="row" data-for="player second"><div><b>Adventure journal</b><small>The moments you saved, with pictures.</small></div><button type="button" class="btn" data-action="journal">Open</button></div>
           <div class="row" data-for="player helper"><div><b>Introduction</b><small>The few pages you saw the first time.</small></div><button type="button" class="btn" id="tour-again">Show it again</button></div>
+          <label class="row" data-autostart><span><b>Start Navi with this PC</b><small>It opens out of sight, by the clock.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="autostart"><i></i></span></label>
           <div class="row"><div><b>Updates</b><small id="update-words" role="status"></small></div><button type="button" class="btn" id="update-now" data-action="update"></button></div>
           <label class="row"><span><b>Update automatically</b><small>New versions install when Navi turns off. The portable version only tells you about them.</small></span><span class="switch"><input type="checkbox" role="switch" data-set="updates"><i></i></span></label>
         </div>
