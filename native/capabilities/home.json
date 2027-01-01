@@ -1,0 +1,6 @@
+{
+  "identifier": "home",
+  "description": "Navi's own window. The drawing page comes from another PC and only ever gets allow-tool, in app.rs.",
+  "windows": ["home"],
+  "permissions": ["allow-home"]
+}

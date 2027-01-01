@@ -43,6 +43,38 @@ jobs:
             dist/*.blockmap
             dist/latest*.yml
 
+  # The Rust version in native/. It has to pass the same tests of the server and of pairing.
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - run: cargo test --locked -p navi-core -p navi
+        working-directory: native
+      - if: runner.os == 'Linux'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: runner.os == 'Linux'
+        run: npm ci && npm run test:native
+      - run: cargo build --locked --release
+        working-directory: native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: navi-native-${{ matrix.os }}
+          path: |
+            native/target/release/navi
+            native/target/release/navi.exe
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build

@@ -8,6 +8,7 @@
     "start": "electron .",
     "guide": "electron . --guide",
     "test": "node --test test/*.test.js",
+    "test:native": "cd native && cargo build -p navi-core --example serve --target-dir target-core && cd .. && node --require ./test/native.js --test test/server.test.js test/features.test.js test/pairing.test.js",
     "dist": "electron-builder",
     "site": "node scripts/site.js"
   },
