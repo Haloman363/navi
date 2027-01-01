@@ -59,21 +59,67 @@ jobs:
           workspaces: native
       - run: cargo test --locked -p navi-core -p navi
         working-directory: native
-      - if: runner.os == 'Linux'
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - run: npm ci
       - if: runner.os == 'Linux'
-        run: npm ci && npm run test:native
-      - run: cargo build --locked --release
+        run: npm run test:native
+      - name: Build the program
+        shell: bash
         working-directory: native
+        run: |
+          mkdir -p ui out
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$RUNNER_OS" = Linux ]; then
+            npx --yes @tauri-apps/cli@2 build --bundles appimage
+            cp target/release/bundle/appimage/*.AppImage "out/Navi-Rust-$version.AppImage"
+          else
+            npx --yes @tauri-apps/cli@2 build --no-bundle
+            cp target/release/navi.exe "out/Navi-Rust-$version.exe"
+          fi
+          ls -l out
+      # The program as people get it: it has to start and to show what a helper draws.
+      - name: Start it and draw
+        shell: bash
+        run: |
+          export NAVI_EXE=$(ls "$PWD"/native/out/*)
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y xvfb
+            export APPIMAGE_EXTRACT_AND_RUN=1
+            dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" node --test test/windows-speed.test.js
+          else
+            export NAVI_EXE=$(cygpath -w "$NAVI_EXE")
+            node --test test/windows-speed.test.js
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: navi-native-${{ matrix.os }}
-          path: |
-            native/target/release/navi
-            native/target/release/navi.exe
+          name: rust-${{ matrix.os }}
+          path: native/out/*
+
+  # A preview of the Rust version, from a tag such as rust-v0.12.0-preview.1. Installed copies of Navi take their update
+  # from the newest release whatever it is called, so the files of the newest ordinary release come along.
+  rust-release:
+    if: startsWith(github.ref, 'refs/tags/rust-v')
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rust-*
+          merge-multiple: true
+          path: files
+      - run: |
+          stable=$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(test("^v[0-9]"))][0]')
+          gh release download "$stable" --dir files
+          ls -l files
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "Navi in Rust, preview (${GITHUB_REF_NAME#rust-})" --notes-file native/RELEASE.md files/*
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -84,6 +130,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: navi-* # not those of the Rust version
           merge-multiple: true
       - run: gh release create "$GITHUB_REF_NAME" --prerelease --generate-notes *.exe *.AppImage *.blockmap latest*.yml
         env:

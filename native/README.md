@@ -15,5 +15,5 @@ npm run test:native             # in the folder above: the tests of the Electron
 
 On Debian: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev`.
 
-Not there yet: updating itself (it needs a signing key), installers, spoken hints on Linux, and under Wayland a smooth
+Not there yet: updating itself (it needs a signing key), an installer, spoken hints on Linux, and under Wayland a smooth
 picture for phones (each one is a screenshot by the desktop) and Moonlight's own Wayland window in second-screen mode.

@@ -1,6 +1,6 @@
 [package]
 name = "navi-core"
-version = "0.11.0"
+version = "0.12.0-preview.1"
 edition = "2021"
 license = "MIT"
 description = "Everything in Navi that needs no window: the server, pairing, Moonlight, games and the journal"

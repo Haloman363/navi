@@ -1,6 +1,7 @@
 'use strict';
 // A game that keeps every processor core busy must not hold up the helper's marks. Windows only: that is where programs
 // without a window in front get what is left over.
+// NAVI_EXE=<file> tests that program instead of the Electron version; on Linux only whether marks arrive at all.
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -10,6 +11,8 @@ const path = require('node:path');
 const { test } = require('node:test');
 const WebSocket = require('ws');
 
+const NATIVE = process.env.NAVI_EXE;
+const WINDOWS = process.platform === 'win32';
 const { PRIORITY_HIGH, PRIORITY_HIGHEST, PRIORITY_NORMAL } = os.constants.priority;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const answers = () => new Promise((resolve) => {
@@ -17,10 +20,12 @@ const answers = () => new Promise((resolve) => {
     .on('error', () => resolve(false));
 });
 
-test('marks reach a busy player quickly', { skip: process.platform !== 'win32' && 'Windows only', timeout: 120000 }, async (t) => {
+test('marks reach a busy player quickly', { skip: !WINDOWS && !NATIVE && 'Windows only', timeout: 120000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'navi-speed-'));
   fs.writeFileSync(path.join(dir, 'role.json'), '{"role":"player","welcomed":{"player":true}}');
-  const navi = spawn(require('electron'), [`--user-data-dir=${dir}`, path.join(__dirname, '..')], { stdio: 'ignore' });
+  const navi = NATIVE
+    ? spawn(NATIVE, [], { stdio: 'inherit', env: { ...process.env, NAVI_DATA: dir } })
+    : spawn(require('electron'), [`--user-data-dir=${dir}`, path.join(__dirname, '..')], { stdio: 'ignore' });
   const busy = [];
   t.after(() => { for (const p of [navi, ...busy]) p.kill(); });
   for (let i = 0; i < 100 && !(await answers()); i += 1) await sleep(300);
@@ -34,7 +39,7 @@ test('marks reach a busy player quickly', { skip: process.platform !== 'win32' &
     if (msg.t === 'drawn' && waiting.has(msg.id)) waiting.get(msg.id)();
   });
   ws.send(JSON.stringify({ t: 'hello', token: fs.readFileSync(path.join(dir, 'token'), 'utf8').trim(), role: 'guide' }));
-  await sleep(500);
+  await sleep(NATIVE ? 8000 : 500); // the Rust version opens its overlay only now
 
   let n = 0;
   async function measure(name) {
@@ -51,15 +56,17 @@ test('marks reach a busy player quickly', { skip: process.platform !== 'win32' &
     console.log(`Marks, ${name}: half within ${took[20].toFixed(0)} ms, 95% within ${took[38].toFixed(0)} ms, slowest ${took[39].toFixed(0)} ms`);
     return took[38];
   }
-  os.setPriority(PRIORITY_HIGHEST); // this clock must not wait either
-  await measure('quiet PC');
+  if (WINDOWS) os.setPriority(PRIORITY_HIGHEST); // this clock must not wait either
+  const quiet = await measure('quiet PC');
+  assert.ok(quiet < 1500, `${quiet} ms`);
+  if (!WINDOWS) return;
   for (let i = 0; i < os.cpus().length * 2; i += 1) {
     busy.push(spawn(process.execPath, ['-e', 'for (;;);'], { stdio: 'ignore' }));
     os.setPriority(busy.at(-1).pid, PRIORITY_NORMAL);
   }
   await sleep(1000);
   const now = await measure('busy PC');
-  const pids = execFileSync('powershell.exe', ['-NoProfile', '-Command', '(Get-Process electron).Id'], { encoding: 'utf8' }).match(/\d+/g).map(Number);
+  const pids = execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process ${NATIVE ? 'navi,msedgewebview2' : 'electron'}).Id`], { encoding: 'utf8' }).match(/\d+/g).map(Number);
   console.log('Priority of Navi:', pids.map((pid) => os.getPriority(pid)).join(' '), `(high is ${PRIORITY_HIGH})`);
   for (const pid of pids) os.setPriority(pid, PRIORITY_NORMAL);
   await measure('busy PC, without the priority Navi gives itself');
