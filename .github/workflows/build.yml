@@ -99,29 +99,6 @@ jobs:
           name: rust-${{ matrix.os }}
           path: native/out/*
 
-  # A preview of the Rust version, from a tag such as rust-v0.12.0-preview.1. Installed copies of Navi take their update
-  # from the newest release whatever it is called, so the files of the newest ordinary release come along.
-  rust-release:
-    if: startsWith(github.ref, 'refs/tags/rust-v')
-    needs: native
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: rust-*
-          merge-multiple: true
-          path: files
-      - run: |
-          stable=$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(test("^v[0-9]"))][0]')
-          gh release download "$stable" --dir files
-          ls -l files
-          gh release create "$GITHUB_REF_NAME" --prerelease --title "Navi in Rust, preview (${GITHUB_REF_NAME#rust-})" --notes-file native/RELEASE.md files/*
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build

@@ -24,10 +24,13 @@ test('marks reach a busy player quickly', { skip: !WINDOWS && !NATIVE && 'Window
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'navi-speed-'));
   fs.writeFileSync(path.join(dir, 'role.json'), '{"role":"player","welcomed":{"player":true}}');
   const navi = NATIVE
-    ? spawn(NATIVE, [], { stdio: 'inherit', env: { ...process.env, NAVI_DATA: dir } })
+    ? spawn(NATIVE, [], { stdio: 'inherit', detached: !WINDOWS, env: { ...process.env, NAVI_DATA: dir } })
     : spawn(require('electron'), [`--user-data-dir=${dir}`, path.join(__dirname, '..')], { stdio: 'ignore' });
   const busy = [];
-  t.after(() => { for (const p of [navi, ...busy]) p.kill(); });
+  t.after(() => {
+    for (const p of [navi, ...busy]) p.kill();
+    if (NATIVE && !WINDOWS) process.kill(-navi.pid, 'SIGKILL'); // an AppImage is a program around the real one
+  });
   for (let i = 0; i < 100 && !(await answers()); i += 1) await sleep(300);
   await sleep(8000); // the overlay has loaded
 
