@@ -18,5 +18,5 @@ On Debian: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libu
 Not there yet: updating itself (it needs a signing key), an installer, spoken hints on Linux, and under Wayland a smooth
 picture for phones (each one is a screenshot by the desktop) and Moonlight's own Wayland window in second-screen mode.
 
-To publish a preview: change the version in both `Cargo.toml` files, push, and when GitHub is done run
+To publish: change the version in both `Cargo.toml` files (`-preview.1` at the end makes it a prerelease), push, and when GitHub is done run
 `scripts/rust-release.sh`.
