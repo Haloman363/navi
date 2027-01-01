@@ -82,16 +82,17 @@ jobs:
           ls -l out
       # The program as people get it: it has to start and to show what a helper draws.
       - name: Start it and draw
+        timeout-minutes: 5
         shell: bash
         run: |
           export NAVI_EXE=$(ls "$PWD"/native/out/*)
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get install -y xvfb
             export APPIMAGE_EXTRACT_AND_RUN=1
-            dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" node --test test/windows-speed.test.js
+            dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" node --test --test-force-exit test/windows-speed.test.js
           else
             export NAVI_EXE=$(cygpath -w "$NAVI_EXE")
-            node --test test/windows-speed.test.js
+            node --test --test-force-exit test/windows-speed.test.js
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -150,7 +151,7 @@ jobs:
           node-version: 22
       - shell: bash
         run: |
-          from=$(gh release list --limit 2 --json tagName --jq '.[1].tagName')
+          from=$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(test("^v[0-9]"))][1]')
           node test/windows-update.mjs "${from#v}" "${GITHUB_REF_NAME#v}"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -32,7 +32,9 @@ test('marks reach a busy player quickly', { skip: !WINDOWS && !NATIVE && 'Window
   await sleep(8000); // the overlay has loaded
 
   const ws = new WebSocket('ws://127.0.0.1:47800/ws');
+  t.after(() => ws.terminate());
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
+  ws.on('error', () => {});
   const waiting = new Map();
   ws.on('message', (data) => {
     const msg = JSON.parse(data);
