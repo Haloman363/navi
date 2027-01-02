@@ -1196,6 +1196,19 @@ function runHostMode(firstTime) {
     role: (next) => next === 'helper' && becomeHelper(),
   };
 
+  // Marks land right only while the overlay covers the whole screen. On Windows, Chromium cuts a window down to the part
+  // beside the taskbar whenever that part changes, such as when the taskbar appears after logging in.
+  let covering = null;
+  function coverScreen() {
+    clearTimeout(covering);
+    covering = setTimeout(() => { // Chromium ignores a new size while it is still changing it
+      if (!overlay || overlay.isDestroyed()) return;
+      const want = screen.getPrimaryDisplay().bounds;
+      const now = overlay.getBounds();
+      if (Object.keys(want).some((k) => Math.abs(want[k] - now[k]) > 1)) overlay.setBounds(want);
+    }, 100);
+  }
+
   function createOverlay() {
     const bounds = screen.getPrimaryDisplay().bounds;
     const origin = `http://127.0.0.1:${server.port}`;
@@ -1227,6 +1240,8 @@ function runHostMode(firstTime) {
     overlay.loadURL(`${origin}/overlay#${server.token}`);
     overlay.once('ready-to-show', () => markGamescopeOverlay(overlay));
     overlay.webContents.on('did-finish-load', comeFirst);
+    overlay.on('resize', coverScreen);
+    overlay.on('move', coverScreen);
     overlay.on('closed', () => {
       overlay = null;
     });
@@ -1239,6 +1254,7 @@ function runHostMode(firstTime) {
       if (!overlay || overlay.isDestroyed()) return;
       if (on) {
         overlay.showInactive();
+        coverScreen();
         markGamescopeOverlay(overlay);
       } else {
         overlay.hide();
@@ -1249,6 +1265,7 @@ function runHostMode(firstTime) {
       if (!overlay || overlay.isDestroyed()) return;
       const next = screen.getPrimaryDisplay().bounds;
       overlay.setBounds(next);
+      coverScreen();
       if (server) server.setScreen({ w: next.width, h: next.height });
     });
   }
