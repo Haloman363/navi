@@ -945,6 +945,115 @@
       placeBar();
       if (done) try { localStorage.setItem(BAR_KEY, JSON.stringify(barAt)); } catch (_) {}
     };
+
+    // The order of the buttons and which ones show, as the helper left them.
+    var TOOLS_KEY = 'navi.tools';
+    var ALWAYS = ['btn-stream', 'btn-exit']; // the way to this, and the way out
+    var nameOf = function (el) { return el.id || el.dataset.tool; };
+    var items = Array.from(bar.querySelectorAll('.tool-group > button, #color-box, #hint-form, .topbar-actions > button'));
+    var usual = items.map(nameOf);
+    var arranging = false;
+    var away = [];
+    var barItems = function () { return Array.from(bar.children).filter(function (el) { return items.indexOf(el) !== -1; }); };
+    var putInOrder = function (order, hidden) {
+      // One that this list does not know yet, from a newer Navi, goes to the end.
+      items.slice().sort(function (a, b) {
+        var i = order.indexOf(nameOf(a)), j = order.indexOf(nameOf(b));
+        return (i < 0 ? 999 : i) - (j < 0 ? 999 : j);
+      }).forEach(function (el) { bar.appendChild(el); });
+      away = hidden.filter(function (n) { return usual.indexOf(n) !== -1 && ALWAYS.indexOf(n) === -1; });
+      items.forEach(function (el) { el.classList.toggle('away', away.indexOf(nameOf(el)) !== -1); });
+    };
+    var saveTools = function () {
+      try { localStorage.setItem(TOOLS_KEY, JSON.stringify({ order: barItems().map(nameOf), away: away })); } catch (_) {}
+    };
+    var savedTools = null;
+    try { savedTools = JSON.parse(localStorage.getItem(TOOLS_KEY)); } catch (_) {}
+    putInOrder(savedTools && Array.isArray(savedTools.order) ? savedTools.order : usual, savedTools && Array.isArray(savedTools.away) ? savedTools.away : []);
+    bar.querySelectorAll('.toolbar, .topbar-actions').forEach(function (el) { el.remove(); });
+
+    var editBar = document.getElementById('edit-bar');
+    var editOnly = params.get('edit') === '1';
+    var setArranging = function (on) {
+      if (on && tool === 'control') setTool('none');
+      arranging = on;
+      panels.forEach(function (p) { setPanel(p[0], p[1], false); });
+      document.documentElement.classList.toggle('is-arranging', on);
+      editBar.hidden = !on;
+      items.forEach(function (el) {
+        if (el.tagName === 'BUTTON') return;
+        Array.from(el.children).forEach(function (c) { c.inert = on; });
+        if (on) el.tabIndex = 0; else el.removeAttribute('tabindex');
+      });
+      placeBar();
+      wake();
+    };
+    var carried = null; // { el, x, y, moved }
+    bar.addEventListener('pointerdown', function (ev) {
+      var el = arranging && ev.button === 0 && items.find(function (i) { return i.contains(ev.target); });
+      if (!el) return;
+      ev.preventDefault();
+      carried = { el: el, x: ev.clientX, y: ev.clientY, moved: false };
+    });
+    document.addEventListener('pointermove', function (ev) {
+      if (!carried) return;
+      if (!carried.moved && Math.hypot(ev.clientX - carried.x, ev.clientY - carried.y) < 6) return;
+      carried.moved = true;
+      carried.el.classList.add('carried');
+      var over = barItems().find(function (i) {
+        var r = i.getBoundingClientRect();
+        return i !== carried.el && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+      });
+      if (!over) return;
+      var box = over.getBoundingClientRect();
+      var next = ev.clientX > box.left + box.width / 2 ? over.nextSibling : over;
+      if (next !== carried.el && next !== carried.el.nextSibling) bar.insertBefore(carried.el, next);
+    });
+    var putDown = function () {
+      if (!carried) return;
+      carried.el.classList.remove('carried');
+      var was = carried;
+      carried = null;
+      if (!was.moved) return;
+      saveTools();
+      bar.dataset.dropped = '1'; // the click that follows is part of the drag
+      setTimeout(function () { delete bar.dataset.dropped; }, 0);
+    };
+    document.addEventListener('pointerup', putDown);
+    document.addEventListener('pointercancel', putDown);
+    bar.addEventListener('click', function (ev) {
+      if (!arranging) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      var el = items.find(function (i) { return i.contains(ev.target); });
+      if (!el || bar.dataset.dropped) return;
+      var name = nameOf(el);
+      if (ALWAYS.indexOf(name) !== -1) { toast('This one always shows.'); return; }
+      away = away.indexOf(name) === -1 ? away.concat(name) : away.filter(function (n) { return n !== name; });
+      el.classList.toggle('away', away.indexOf(name) !== -1);
+      saveTools();
+    }, true);
+    bar.addEventListener('keydown', function (ev) {
+      if (!arranging || items.indexOf(ev.target) === -1) return;
+      var el = ev.target, all = barItems().filter(function (i) { return !i.hidden; }), at = all.indexOf(el);
+      if (ev.key === 'ArrowLeft' && at > 0) bar.insertBefore(el, all[at - 1]);
+      else if (ev.key === 'ArrowRight' && at < all.length - 1) bar.insertBefore(el, all[at + 1].nextSibling);
+      else if ((ev.key === 'Enter' || ev.key === ' ') && el.tagName !== 'BUTTON') el.click();
+      else return;
+      ev.preventDefault();
+      el.focus();
+      saveTools();
+    });
+    document.getElementById('btn-edit-bar').hidden = false;
+    document.getElementById('btn-edit-bar').addEventListener('click', function () { setArranging(true); });
+    document.getElementById('btn-edit-reset').addEventListener('click', function () {
+      putInOrder(usual, []);
+      saveTools();
+      moveBar(0.5, 0, true);
+    });
+    document.getElementById('btn-edit-done').addEventListener('click', function () { if (editOnly) window.close(); else setArranging(false); });
+    if (window.naviApp && window.naviApp.onEdit) window.naviApp.onEdit(function () { setArranging(true); });
+
     var grab = null;
     grip.hidden = false;
     grip.addEventListener('pointerdown', function (ev) {
@@ -977,12 +1086,16 @@
       hud.classList.remove('dim');
       dimTimer = setTimeout(function () {
         // Not under the pointer, with a panel open, or in the middle of a hint.
-        if (grab || bar.matches(':hover') || hintInput.value || panels.some(function (p) { return !p[1].hidden; })) wake();
+        if (arranging || grab || bar.matches(':hover') || hintInput.value || panels.some(function (p) { return !p[1].hidden; })) wake();
         else hud.classList.add('dim');
       }, DIM_MS);
     };
     ['pointerenter', 'pointermove', 'pointerdown', 'pointerleave', 'keydown', 'focusin'].forEach(function (name) { hud.addEventListener(name, wake); });
     wake();
+    if (editOnly) {
+      document.documentElement.classList.add('is-edit-only');
+      setTimeout(function () { setArranging(true); }, 0); // after the rest of this file
+    }
   }
 
   // Right-click opens the tools in a ring around the pointer.
@@ -1716,6 +1829,7 @@
   renderGameSelect();
   renderNotesRows();
 
+  if (params.get('edit') === '1') return; // nobody to connect to
   conn = Navi.connect('guide', {
     onOpen: function () {
       connected = true;
@@ -1864,7 +1978,7 @@
       errorBanner.textContent = message === 'bad pairing link'
         ? 'This link no longer works. Open the new one from the player\'s PC.'
         : message;
-      codeForm.hidden = isApp || isOver;
+      codeForm.hidden = isApp || isOver || window.location.protocol === 'navi:';
       errorBanner.hidden = !codeForm.hidden;
       setStatus('Not connected', 'bad');
       updateStageMessage();

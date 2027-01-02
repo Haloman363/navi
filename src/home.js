@@ -210,6 +210,7 @@ function renderUpdate() {
 function renderSettings(moved) {
   for (const box of $$('[data-set]')) box.checked = Boolean(state.settings[box.dataset.set]);
   for (const row of $$('[data-autostart]')) row.hidden = state.settings.autostart === undefined;
+  $('#toolbar-row').hidden = kind !== 'helper' || !state.toolbar;
   for (const row of $$('[data-remote]')) row.hidden = kind !== 'player' || state.settings.remote === undefined;
   for (const input of $$('#sizes input')) {
     if (input.matches(':active')) continue; // being dragged

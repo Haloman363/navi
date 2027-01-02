@@ -88,7 +88,7 @@
             <button data-tool="arrow" type="button" class="tool-btn" aria-pressed="false" aria-label="Arrow" title="Arrow: drag towards the target"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg><span>Arrow</span></button>
             <button id="btn-move" data-tool="move" type="button" class="tool-btn" aria-pressed="false" aria-label="Move" title="Move: put hints, notes and quests somewhere else on their screen, or resize them"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-move"/></svg><span>Move</span></button>
           </div>
-          <div class="color-box">
+          <div id="color-box" class="color-box">
             <button id="btn-color" type="button" class="tool-btn" aria-expanded="false" aria-controls="colors" aria-label="Colour" title="Colour"><span class="swatch"></span><span>Colour</span></button>
             <div id="colors" class="color-group" role="group" aria-label="Colour">
               <button type="button" class="color-btn color-gold" data-color="#ffd83d" aria-pressed="true" aria-label="Gold" title="Gold"><span class="swatch"></span></button>
@@ -130,6 +130,7 @@
             <p class="hint-text">Press Ctrl+Alt+D to bring hidden tools back, or click Navi by the clock.</p>
           </div>
           <p id="delay" class="hint-text"></p>
+          <button id="btn-edit-bar" type="button" class="btn" hidden>Edit the toolbar</button>
           <button id="btn-line-up" type="button" class="btn" hidden>Line up with the picture</button>
           <div class="group">
             <h3>Stream size</h3>
@@ -313,6 +314,11 @@
         <div id="help-banner" class="notice help-banner" role="alert" hidden>
           <span class="help-text">They asked for help</span>
           <button id="btn-help-dismiss" type="button" class="btn">Got it</button>
+        </div>
+        <div id="edit-bar" class="notice edit-bar" role="status" hidden>
+          <span>Drag a button to change the order. Click one to hide or show it. Drag the dots to move the bar.</span>
+          <button id="btn-edit-reset" type="button" class="btn">Reset</button>
+          <button id="btn-edit-done" type="button" class="btn primary">Done</button>
         </div>
         <div id="error-banner" class="notice error-banner" role="alert" hidden></div>
         <div id="toast" class="notice" role="status" hidden></div>

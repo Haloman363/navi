@@ -102,7 +102,8 @@ for help. The game sees those presses too, so you can turn this off in Navi's se
 sound are there as well.
 
 Helpers can pick their own drawing colours, which are kept next to the fixed ones. Over the stream, the bar of tools goes
-where you drag it by its dots, and fades after ten seconds without use.
+where you drag it by its dots, and fades after ten seconds without use. **Edit** in Navi's settings, or under **Picture**
+in the bar, changes the order of its buttons and hides the ones you do not need. That needs no stream.
 
 Pop-ups, the fairy and drawings each have a size. Players change it in Navi's settings, helpers under **More** in the
 drawing tools.

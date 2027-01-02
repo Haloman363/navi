@@ -365,10 +365,20 @@ html.is-over .app { display: block; }
 html.is-over .stage { position: fixed; inset: 0; background: transparent; }
 html.is-over .topbar { display: none; }
 html.is-over .hud { --z: 1; position: fixed; z-index: 20; --bar-x: .5; --bar-y: 0; top: calc(8px + var(--bar-y) * (100% - 16px)); left: calc(8px + var(--bar-x) * (100% - 16px)); translate: calc(var(--bar-x) * -100%) calc(var(--bar-y) * -100%); display: block; zoom: var(--z); }
-html.is-over .dock { flex-wrap: wrap; gap: 0; width: max-content; max-width: calc(100vw / var(--z) - 16px); padding: 5px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--glass); box-shadow: var(--shadow); opacity: .84; transition: opacity .15s; }
+html.is-over .dock { flex-wrap: wrap; gap: 2px; width: max-content; max-width: calc(100vw / var(--z) - 16px); padding: 5px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--glass); box-shadow: var(--shadow); opacity: .84; transition: opacity .15s; }
 html.is-over .hud:not(.dim):is(:hover, :focus-within, :has(.panel:not([hidden]))) .dock { opacity: 1; }
 html.is-over .hud.dim .dock { opacity: .25; transition-duration: .6s; }
 html.is-over .hud.low :is(.panel, .notices) { top: auto; bottom: calc(100% + 8px); }
+html:not(.is-arranging) .dock > .away { display: none; }
+.is-arranging .dock { border-color: var(--accent); }
+.is-arranging .dock > :not(.grip) { border-radius: 9px; outline: 1px dashed var(--line-strong); outline-offset: -1px; cursor: grab; touch-action: none; user-select: none; }
+.is-arranging .dock > .away { opacity: .3; }
+.is-arranging .dock > .carried { outline: 2px solid var(--accent); cursor: grabbing; }
+.is-arranging .grip { background: var(--accent); color: var(--on-accent); }
+.is-edit-only body { background: #161918 !important; }
+.is-edit-only .status { display: none !important; }
+.edit-bar { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; pointer-events: auto; }
+.edit-bar > span { max-width: 52ch; }
 .grip { flex: none; width: 18px; height: 34px; margin-right: 4px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
 .grip:hover { background: rgba(255, 255, 255, .09); color: var(--ink); }
 .grip:active { cursor: grabbing; }
@@ -376,7 +386,6 @@ html.is-over .hud.low :is(.panel, .notices) { top: auto; bottom: calc(100% + 8px
 html.is-over .color-box { margin: 0 6px; padding: 0 6px; }
 html.is-over .hint-form { width: clamp(240px, 30vw, 440px); margin-left: 6px; padding-left: 9px; border-left: 1px solid var(--line); gap: 4px; }
 html.is-over .hint-send { margin-left: 2px; }
-html.is-over .topbar-actions { margin-left: 9px; padding-left: 7px; border-left: 1px solid var(--line); }
 html.is-over .chip-btn { padding: 0; }
 html.is-over .chip-btn > span { display: none; }
 html.is-over .chip-btn .i { width: 20px; height: 20px; }

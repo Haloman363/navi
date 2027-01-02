@@ -172,6 +172,8 @@ Plain script defining `Navi` on `globalThis`, also `module.exports` when present
   their "local network" question. Safari and Firefox do not have it, so the app sends them on to the page on the PC, which
   takes the six numbers itself. The app only connects to addresses inside a home. Its links are `#token@address,name`.
 - `/pair` answers other sites only for the app's origin. Other pages on that same origin could read the app's saved keys.
+- The helper's Navi shows its own copy of the drawing page (`navi://app/`), so the toolbar does not depend on the player's
+  version. The page then has to cope with an older server, and the other way round.
 - Over a stream, the helper's own mark shows only while drawing; after that the real one is in the picture.
 - When Navi did not open the stream, the helper drags a frame onto the picture once, so that marks land where they should.
 - Control cuts the tool window down to its bar (`setShape`), so the mouse and keyboard reach Moonlight. Navi itself sends no

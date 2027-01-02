@@ -14,6 +14,7 @@ const {
   globalShortcut,
   ipcMain,
   Menu,
+  protocol,
   screen,
   shell,
   Tray,
@@ -28,6 +29,7 @@ const { followWindow } = require('./follow');
 const { createAutostart } = require('./autostart');
 const { findPlayers, findTrusted, lanAddresses, pair } = require('./find');
 const { cleanEnv, findMoonlight, listApps, startStream } = require('./moonlight');
+const { isHomeAddress } = require('../public/navi');
 
 const guideFlagIdx = process.argv.indexOf('--guide');
 
@@ -206,6 +208,26 @@ function blockExternalNavigation(win, allowedOrigin) {
   });
 }
 
+// The helper's drawing tools are this Navi's own, whatever version the player has: navi://app/ is the folder public.
+// Not marked as secure, or the page could not reach the player's plain ws:// address.
+const TOOLS = 'navi://app/';
+const PUBLIC = path.join(__dirname, '..', 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+protocol.registerSchemesAsPrivileged([{ scheme: 'navi', privileges: { standard: true, supportFetchAPI: true } }]);
+function serveTools() {
+  protocol.handle('navi', (request) => {
+    const { host, pathname } = new URL(request.url);
+    const name = pathname === '/' ? 'guide.html' : pathname.slice(1);
+    const type = TYPES[path.extname(name)];
+    if (host !== 'app' || !type || !/^(fonts\/)?[\w.-]+$/.test(name)) return new Response('', { status: 404 });
+    try {
+      return new Response(fs.readFileSync(path.join(PUBLIC, name)), { headers: { 'Content-Type': type, 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src ws:" } });
+    } catch {
+      return new Response('', { status: 404 });
+    }
+  });
+}
+
 function primaryScreenSize() {
   const { width, height } = screen.getPrimaryDisplay().bounds;
   return { w: width, h: height };
@@ -372,6 +394,7 @@ function runHome() {
     const parsed = parsePairingLink(saved.link);
     return {
       view: 'app',
+      toolbar: true, // this Navi can arrange it
       role,
       page,
       tour: touring,
@@ -483,9 +506,10 @@ function runHome() {
   }
 
   // size: the stream's, when Navi started it. pid: that Moonlight, when it has a window of its own to follow.
-  function openGuide(over, size, pid) {
+  // editing: only to arrange the bar, without a connection.
+  function openGuide(over, size, pid, editing = false) {
     const parsed = parsePairingLink(saved.link);
-    if (!parsed) return;
+    if (!parsed && !editing) return;
     globalShortcut.unregisterAll();
     const old = guideWin;
     guideWin = null;
@@ -516,7 +540,10 @@ function runHome() {
     controlling = false;
     if (over && !pid) win.setAlwaysOnTop(true, 'screen-saver');
     updateTray();
-    blockExternalNavigation(win, parsed.origin);
+    // A name that is no home address is one the page refuses to call itself; then it comes from the player's PC.
+    const host = parsed && new URL(parsed.link).host;
+    const own = editing || isHomeAddress(host);
+    blockExternalNavigation(win, own ? null : parsed.origin);
     let failed = '';
     win.on('closed', () => {
       if (guideWin !== win) return;
@@ -537,8 +564,8 @@ function runHome() {
       failed = 'Could not reach their PC. Is Navi running there? Then try again.';
       win.destroy();
     });
-    const query = over ? `?over=1${size ? `&stream=${size.w}x${size.h}` : ''}` : '';
-    win.loadURL(`${parsed.origin}/${query}#${parsed.token}`).catch(() => {});
+    const query = editing ? '?over=1&stream=1920x1080&edit=1' : over ? `?over=1${size ? `&stream=${size.w}x${size.h}` : ''}` : '';
+    win.loadURL(editing ? TOOLS + query : own ? `${TOOLS}${query}#${parsed.token}@${host}` : `${parsed.origin}/${query}#${parsed.token}`).catch(() => {});
     if (homeWin) homeWin.hide();
     if (!over) return;
 
@@ -769,6 +796,15 @@ function runHome() {
     },
     draw: () => reachThen(() => openGuide(true)),
     window: () => reachThen(() => openGuide(false)),
+    toolbar() {
+      if (guideWin) {
+        showAgain();
+        guideWin.webContents.send('edit');
+      } else if (!stream) {
+        openGuide(true, null, null, true);
+      }
+      return {};
+    },
     use(name) {
       if (stream) return { error: STOP_FIRST };
       const next = saved.known.find((k) => k.name === name);
@@ -858,6 +894,7 @@ function runHome() {
   });
 
   app.whenReady().then(() => {
+    serveTools();
     ipcMain.on('tools', (event, action) => {
       if (guideWin && event.sender === guideWin.webContents && Object.hasOwn(tools, action)) tools[action]();
     });
