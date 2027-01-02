@@ -1,6 +1,5 @@
 'use strict';
-// The overlay has to go on covering the whole screen when the taskbar takes or gives back room, or marks land too high.
-// Linux, without a window manager, stands in for that by making the window smaller: NAVI_XVFB=1 xvfb-run ...
+// The overlay has to cover the whole screen, the taskbar too, or marks land too high. Only Windows has other ideas.
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -26,15 +25,10 @@ public static class Room {
 '@
 if (-not [Room]::Take(${pixels})) { throw 'The room for windows did not change' }`]);
 
-function shrink() {
-  const line = execFileSync('xwininfo', ['-root', '-tree'], { encoding: 'utf8' }).split('\n').find((l) => l.includes('"Navi Overlay"'));
-  execFileSync('xdotool', ['windowsize', line.trim().split(' ')[0], '1280', '740']);
-}
-
-test('the overlay keeps covering the screen', { skip: !WINDOWS && !process.env.NAVI_XVFB && 'Windows only', timeout: 60000 }, async (t) => {
+test('the overlay keeps covering the screen', { skip: !WINDOWS && 'Windows only', timeout: 60000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'navi-size-'));
   fs.writeFileSync(path.join(dir, 'role.json'), '{"role":"player","welcomed":{"player":true}}');
-  const navi = spawn(require('electron'), ['--remote-debugging-port=9362', `--user-data-dir=${dir}`, ...(WINDOWS ? [] : ['--no-sandbox', '--ozone-platform=x11']), path.join(__dirname, '..')], { stdio: 'ignore' });
+  const navi = spawn(require('electron'), ['--remote-debugging-port=9362', `--user-data-dir=${dir}`, path.join(__dirname, '..')], { stdio: 'ignore' });
   t.after(() => navi.kill());
 
   let page;
@@ -53,9 +47,9 @@ test('the overlay keeps covering the screen', { skip: !WINDOWS && !process.env.N
   });
   await sleep(2000);
   assert.ok(await missing() <= 1, 'at the start');
-  if (WINDOWS) t.after(() => takeRoom(0));
+  t.after(() => takeRoom(0));
   for (const pixels of [60, 0, 90]) {
-    if (WINDOWS) takeRoom(pixels); else shrink();
+    takeRoom(pixels);
     await sleep(1500);
     const gap = await missing();
     assert.ok(gap <= 1, `${gap} too short after the taskbar took ${pixels}`);

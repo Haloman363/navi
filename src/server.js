@@ -34,11 +34,12 @@ const CHOICES = {
   voice: [false, true],
   pad: [true, false],
   updates: [true, false],
+  remote: [true, false],
   safe: [true, false],
   second: [false, true],
 };
 const GUIDE_SETTINGS = ['color', 'trail', 'sound', 'voice', 'boxSize', 'fairySize', 'markSize']; // the rest is for the player only
-const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', boxSize: 100, fairySize: 100, markSize: 100, voice: false, pad: true, updates: true, safe: true, second: false };
+const DEFAULT_SETTINGS = { color: 'blue', trail: 'sparks', sound: 'off', boxSize: 100, fairySize: 100, markSize: 100, voice: false, pad: true, updates: true, remote: true, safe: true, second: false };
 
 // A taught hint comes back after each of these gaps, then stops.
 const TEACH_GAPS_MS = [2, 5, 12, 30].map((m) => m * 60000);
@@ -480,10 +481,21 @@ function createServer({
     });
   }
 
+  // The version of this Navi and its updates, for helpers this PC trusts. null: it cannot be restarted from elsewhere.
+  let navi = null;
+  const mayRemote = (client) => Boolean(navi && settings.remote && client.trustedId);
+  function sendNavi(client) {
+    const now = mayRemote(client) ? navi : null;
+    if (now === (client.navi || null)) return;
+    client.navi = now;
+    sendJson(client, { t: 'navi', navi: now });
+  }
+
   function broadcastState() {
     const payload = stateMessage();
     for (const c of clients) {
       sendJson(c, payload);
+      if (c.role === 'guide') sendNavi(c);
     }
     emitter.emit('state');
   }
@@ -966,6 +978,12 @@ function createServer({
           broadcastState();
           break;
         }
+        case 'remote': {
+          // Not while paused: a Navi that has just started is not, and that is for the player to decide.
+          if (closed() || !mayRemote(client) || !['update', 'restart'].includes(msg.action)) return;
+          emitter.emit('remote', msg.action);
+          break;
+        }
         case 'journal': {
           if (typeof msg.text === 'string' && msg.text.length <= 120) keepMoment(msg.text);
           break;
@@ -1067,6 +1085,14 @@ function createServer({
       saveJson(dataDir, 'games.json', games);
     }
     setGame(games.names[id]);
+  };
+  emitter.setNavi = function setNavi(next) {
+    navi = next;
+    for (const c of clients) if (c.role === 'guide') sendNavi(c);
+  };
+  // A few words on the player's screen from Navi itself.
+  emitter.tell = function tell(text) {
+    for (const c of clients) if (c.role === 'overlay') sendJson(c, { t: 'say', text });
   };
   emitter.setSettings = (next) => setSettings(next);
   emitter.reply = reply;

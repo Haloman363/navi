@@ -128,7 +128,8 @@ Moonlight sends your mouse and keyboard to the player's PC. If you only watch, s
 - **Updates:** Press **Check for updates** in Settings at any time. Navi also asks GitHub for a newer version when it
   starts and every few hours while nobody is watching, and
   installs it when it closes. The player can turn
-  this off in Navi's settings. The portable version only tells you that there is a new one.
+  this off in Navi's settings. Helpers the player has paired with can update or restart the player's Navi under **More**,
+  unless the player turns that off. The portable version only tells you that there is a new one.
 - **Linux:** desktops need XWayland. Steam game mode support is experimental and needs `xprop`.
 
 ## Develop

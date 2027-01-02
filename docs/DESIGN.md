@@ -126,7 +126,8 @@ Client to server:
 | `{t:'layout', item, place:{x,y,size}\|null, done}` | Move `hint`, `card`, `quests` or `picture`: its middle, and size 0.5 to 2.5. `null` puts it back. Saved with `done`, else only shown |
 | `{t:'teach', text}`, `{t:'teach.stop', text}` | Say it now, then again after 2, 5, 12 and 30 minutes. Up to 10 at a time, in memory only |
 | `{t:'me', name, color}` | Guide's name, max 20, and fairy colour or `null` for automatic |
-| `{t:'settings', color, trail, sound, voice, boxSize, fairySize, markSize}` | Any subset. Sizes are 50 to 250 percent in tens. Guides cannot change `pad`, `updates`, `safe` or `second` |
+| `{t:'settings', color, trail, sound, voice, boxSize, fairySize, markSize}` | Any subset. Sizes are 50 to 250 percent in tens. Guides cannot change `pad`, `updates`, `remote`, `safe` or `second` |
+| `{t:'remote', action:'update'\|'restart'}` | Trusted helpers only, while `remote` is on and Navi is not paused. `update` looks for a new version, or installs the one that is ready |
 | `{t:'journal', text}` | Save the player's screen with a caption, max 120 |
 | `{t:'reply', kind}`, `{t:'pause', on}` | Overlay role only: the player's answer, and their Pause button |
 | `{t:'frame'}` | Ask for one screen image; at most one outstanding per client |
@@ -148,6 +149,7 @@ Server to client:
 | `{t:'help'}` | The player pressed the help key; guides only |
 | binary message | JPEG answering `frame` |
 | `{t:'noframe', reason:'paused'\|'unavailable'}` | No image |
+| `{t:'navi', navi:{version, update}}` | To guides. `null` when they may not update or restart this Navi |
 
 While paused the server drops `stroke`, `say`, `cheer`, `picture` and `teach`, saves no journal pictures, answers `frame` with `noframe`, and sends `clear` on entering pause.
 Notes are stored in `dataDir/notes.json`, written to a temp file and then renamed. A corrupt file is kept as

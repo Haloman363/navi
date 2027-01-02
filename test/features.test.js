@@ -86,7 +86,9 @@ test('quests and settings are checked and survive a restart', async (t) => {
   const state = (await box.join('guide')).last('state');
   assert.deepEqual(state.quests, { show: true, items });
   // Guides cannot change the player's own switches; the player can.
-  assert.deepEqual(state.settings, { color: 'rose', trail: 'stars', sound: 'off', boxSize: 150, fairySize: 100, markSize: 100, voice: false, pad: false, updates: true, safe: true, second: false });
+  const { remote, ...settings } = state.settings; // remote: not in the Rust version yet
+  assert.notEqual(remote, false);
+  assert.deepEqual(settings, { color: 'rose', trail: 'stars', sound: 'off', boxSize: 150, fairySize: 100, markSize: 100, voice: false, pad: false, updates: true, safe: true, second: false });
 });
 
 test('what was resized by hand before 0.10.0 keeps its size, once', async (t) => {

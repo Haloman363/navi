@@ -511,6 +511,7 @@
           case 'reply': if (h.onReply) h.onReply(msg.kind); break;
           case 'saved': if (h.onSaved) h.onSaved(msg.ok); break;
           case 'help': if (h.onHelp) h.onHelp(); break;
+          case 'navi': if (h.onNavi) h.onNavi(msg.navi); break;
           case 'watching': if (h.onWatching) h.onWatching(); break;
           case 'noframe': if (h.onNoFrame) h.onNoFrame(msg.reason); break;
         }

@@ -1516,7 +1516,39 @@
     });
   });
 
+  // Updating and restarting the player's Navi. Only for PCs it trusts, and only while the player allows it.
+  var theirNavi = null;
+  var btnNaviUpdate = document.getElementById('btn-navi-update');
+  var btnNaviRestart = document.getElementById('btn-navi-restart');
+  function renderNavi() {
+    document.getElementById('their-navi').hidden = !theirNavi;
+    if (!theirNavi) return;
+    var u = theirNavi.update, ready = u.status === 'ready' && !u.manual;
+    document.getElementById('navi-words').textContent = {
+      '': 'They have ' + theirNavi.version + '.',
+      checking: 'Looking for a newer version…',
+      loading: 'Downloading ' + u.version + ' on their PC… ' + (u.percent || 0) + '%',
+      newest: 'They have the newest version, ' + theirNavi.version + '.',
+      failed: 'Their PC could not look or download. Try again in a moment.',
+      ready: u.manual ? 'Navi ' + u.version + ' is out, but theirs is the portable version. They have to download it themselves.' : 'Navi ' + u.version + ' is ready on their PC.',
+      never: 'They have ' + theirNavi.version + '. That copy cannot update itself.'
+    }[u.status];
+    btnNaviUpdate.textContent = ready ? 'Update to ' + u.version : 'Check for updates';
+    btnNaviUpdate.classList.toggle('primary', ready);
+    btnNaviUpdate.hidden = u.status === 'never' || (u.status === 'ready' && u.manual);
+    btnNaviUpdate.disabled = paused || u.status === 'checking' || u.status === 'loading';
+    btnNaviRestart.disabled = paused;
+  }
+  btnNaviUpdate.addEventListener('click', function () {
+    if (!conn || !theirNavi || !conn.send({ t: 'remote', action: 'update' })) return;
+    if (theirNavi.update.status === 'ready') toast('Updating their Navi. You are connected again in about a minute.');
+  });
+  btnNaviRestart.addEventListener('click', function () {
+    if (conn && conn.send({ t: 'remote', action: 'restart' })) toast('Restarting their Navi. You are connected again in a moment.');
+  });
+
   function renderMore(msg) {
+    renderNavi();
     var settings = msg.settings || {};
     sizes = settings;
     document.getElementById('sizes').hidden = !settings.boxSize; // their Navi is older
@@ -1568,6 +1600,7 @@
   conn = Navi.connect('guide', {
     onOpen: function () {
       connected = true;
+      theirNavi = null; // told again if this is still allowed
       fatalError = false;
       errorBanner.hidden = true;
       sendMe();
@@ -1643,6 +1676,7 @@
       updateStageMessage();
     },
     onDrawn: showDelay,
+    onNavi: function (navi) { theirNavi = navi; renderNavi(); },
     onStroke: function (msg) {
       if (paused || !msg.id) return;
       strokes.set(msg.id, { stroke: msg, updatedAt: performance.now() });

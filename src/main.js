@@ -30,7 +30,6 @@ const { findPlayers, findTrusted, lanAddresses, pair } = require('./find');
 const { cleanEnv, findMoonlight, listApps, startStream } = require('./moonlight');
 
 const guideFlagIdx = process.argv.indexOf('--guide');
-const quiet = process.argv.includes('--quiet'); // started together with the PC
 
 const dataFile = (name) => path.join(app.getPath('userData'), name);
 
@@ -51,6 +50,12 @@ function writeJson(name, value) {
     console.warn(`Could not save ${name}:`, err.message);
   }
 }
+
+// Out of sight: started together with the PC, or again by a helper, who may not cover the game with a window.
+// An update starts Navi without arguments, so that leaves a file.
+const QUIET_FILE = 'quiet.json';
+const quiet = process.argv.includes('--quiet') || Date.now() - readJson(QUIET_FILE).at < 5 * 60000;
+fs.rmSync(dataFile(QUIET_FILE), { force: true });
 
 // Who sits at this PC, and which introductions they have seen: { role, welcomed: { player, helper } }
 function setRole(role) {
@@ -126,14 +131,14 @@ function startAgain(args) {
   else app.relaunch({ execPath: file, args });
 }
 
-function restart() {
+function restart(extra = []) {
   if (process.platform === 'linux') {
     app.once('quit', () => {
       app.releaseSingleInstanceLock();
-      startAgain(self().args);
+      startAgain([...self().args, ...extra]);
     });
   } else {
-    startAgain(self().args);
+    startAgain([...self().args, ...extra]);
   }
   app.quit();
 }
@@ -280,7 +285,7 @@ function followUpdates(onChange, idle) {
     const whole = Math.floor(percent);
     if (whole !== updates.percent) setUpdate({ percent: whole });
   });
-  autoUpdater.on('update-downloaded', ({ version }) => setUpdate({ status: 'ready', version, install: () => autoUpdater.quitAndInstall() }));
+  autoUpdater.on('update-downloaded', ({ version }) => setUpdate({ status: 'ready', version, install: (silent = false) => autoUpdater.quitAndInstall(silent, true) }));
   const look = () => updates.idle() && lookForUpdate();
   look();
   setInterval(look, 4 * 60 * 60 * 1000);
@@ -1196,19 +1201,6 @@ function runHostMode(firstTime) {
     role: (next) => next === 'helper' && becomeHelper(),
   };
 
-  // Marks land right only while the overlay covers the whole screen. On Windows, Chromium cuts a window down to the part
-  // beside the taskbar whenever that part changes, such as when the taskbar appears after logging in.
-  let covering = null;
-  function coverScreen() {
-    clearTimeout(covering);
-    covering = setTimeout(() => { // Chromium ignores a new size while it is still changing it
-      if (!overlay || overlay.isDestroyed()) return;
-      const want = screen.getPrimaryDisplay().bounds;
-      const now = overlay.getBounds();
-      if (Object.keys(want).some((k) => Math.abs(want[k] - now[k]) > 1)) overlay.setBounds(want);
-    }, 100);
-  }
-
   function createOverlay() {
     const bounds = screen.getPrimaryDisplay().bounds;
     const origin = `http://127.0.0.1:${server.port}`;
@@ -1234,14 +1226,14 @@ function runHostMode(firstTime) {
       },
     });
 
+    // On Windows a new window leaves room for the taskbar, whatever it was told, and every mark would land too high.
+    overlay.setBounds(bounds);
     overlay.setAlwaysOnTop(true, 'screen-saver');
     overlay.setIgnoreMouseEvents(true);
     blockExternalNavigation(overlay, origin);
     overlay.loadURL(`${origin}/overlay#${server.token}`);
     overlay.once('ready-to-show', () => markGamescopeOverlay(overlay));
     overlay.webContents.on('did-finish-load', comeFirst);
-    overlay.on('resize', coverScreen);
-    overlay.on('move', coverScreen);
     overlay.on('closed', () => {
       overlay = null;
     });
@@ -1254,7 +1246,6 @@ function runHostMode(firstTime) {
       if (!overlay || overlay.isDestroyed()) return;
       if (on) {
         overlay.showInactive();
-        coverScreen();
         markGamescopeOverlay(overlay);
       } else {
         overlay.hide();
@@ -1265,7 +1256,6 @@ function runHostMode(firstTime) {
       if (!overlay || overlay.isDestroyed()) return;
       const next = screen.getPrimaryDisplay().bounds;
       overlay.setBounds(next);
-      coverScreen();
       if (server) server.setScreen({ w: next.width, h: next.height });
     });
   }
@@ -1366,10 +1356,36 @@ function runHostMode(firstTime) {
     }
     server.on('settings', updateTrayMenu);
     server.on('paused', updateTrayMenu);
+    const showVersion = () => server && !isSecond && server.setNavi({ version: app.getVersion(), update: updateState() });
     followUpdates(() => {
       updateTrayMenu();
       sendState();
+      showVersion();
     }, () => Boolean(server) && server.settings.updates && !server.guides.length);
+    showVersion();
+
+    // A helper updates or restarts this Navi. Updates come only from where Navi always gets them.
+    let leaving = false;
+    server.on('remote', (action) => {
+      const updating = action === 'update';
+      if (leaving || (updating && updates.manual)) return;
+      if (updating && updates.status !== 'ready') {
+        lookForUpdate();
+        return;
+      }
+      leaving = true;
+      server.tell(`Your helper is ${updating ? 'updating' : 'restarting'} Navi. It comes back by itself.`);
+      setTimeout(() => { // long enough to read
+        leaving = false;
+        if (!server || server.paused) return; // paused just now: a new start would share the screen again
+        if (!updating) {
+          restart(['--quiet']);
+          return;
+        }
+        writeJson(QUIET_FILE, { at: Date.now() });
+        updates.install(true);
+      }, 3000);
+    });
 
     try {
       tray = new Tray(path.join(__dirname, '..', 'public', 'tray.png'));
@@ -1386,7 +1402,7 @@ function runHostMode(firstTime) {
 }
 
 if (wrongDisplay || foundDesktop) {
-  startAgain([...process.argv.slice(1), ...(wrongDisplay ? ['--ozone-platform=x11'] : [])]);
+  startAgain([...process.argv.slice(1), ...(quiet ? ['--quiet'] : []), ...(wrongDisplay ? ['--ozone-platform=x11'] : [])]);
   app.exit(0);
 } else if (isSecond || (guideFlagIdx === -1 && readJson('role.json').role === 'player' && wasWelcomed('player'))) {
   runHostMode();

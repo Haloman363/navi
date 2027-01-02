@@ -1,6 +1,6 @@
 {
   "name": "navi-companion",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Companion overlay and guide tool for Moonlight and Sunshine",
   "license": "MIT",
   "main": "src/main.js",
