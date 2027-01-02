@@ -134,6 +134,12 @@ html.is-controlling .stage { visibility: hidden; }
 .swatch { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--paint, #ffd83d); transition: scale .12s; }
 .color-btn:hover .swatch { scale: 1.15; }
 .color-btn[aria-pressed="true"] .swatch { box-shadow: 0 0 0 2px var(--side), 0 0 0 4px var(--ink); }
+#my-colors { display: contents; }
+.color-pick { appearance: none; overflow: hidden; width: 16px; min-width: 0; height: 16px; margin: 0 5px; background: conic-gradient(#ff5c5c, #ffd83d, #5fe08a, #5fd6ff, #8a7bff, #ff6cd0, #ff5c5c); }
+.color-pick:hover { background: conic-gradient(#ff5c5c, #ffd83d, #5fe08a, #5fd6ff, #8a7bff, #ff6cd0, #ff5c5c); scale: 1.15; }
+.color-pick::-webkit-color-swatch-wrapper { padding: 0; }
+.color-pick::-webkit-color-swatch { border: 0; opacity: 0; }
+.color-pick.on { box-shadow: 0 0 0 2px var(--side), 0 0 0 4px var(--ink); }
 .color-gold { --paint: #ffd83d; }
 .color-blue { --paint: #5fd6ff; }
 .color-rose { --paint: #ff7a6b; }
@@ -284,6 +290,8 @@ html.is-controlling .stage { visibility: hidden; }
   html:not(.is-over) .color-group:not(.open) { display: none; }
   html:not(.is-over) .color-btn { min-width: var(--hit); }
   html:not(.is-over) .color-btn .swatch { width: 22px; height: 22px; }
+  html:not(.is-over) .color-pick { width: 22px; min-width: 0; height: 22px; margin: 8px 9px; }
+  html:not(.is-over) .color-group { flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(260px, calc(100vw - 24px)); }
 }
 
 /* On a phone, tapping the chosen tool again puts it down */
@@ -356,9 +364,15 @@ html.is-controlling .stage { visibility: hidden; }
 html.is-over .app { display: block; }
 html.is-over .stage { position: fixed; inset: 0; background: transparent; }
 html.is-over .topbar { display: none; }
-html.is-over .hud { --z: 1; position: fixed; z-index: 20; top: 8px; left: 50%; translate: -50% 0; display: block; zoom: var(--z); }
-html.is-over .dock { gap: 0; width: max-content; padding: 5px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--glass); box-shadow: var(--shadow); opacity: .84; transition: opacity .15s; }
-html.is-over .hud:is(:hover, :focus-within, :has(.panel:not([hidden]))) .dock { opacity: 1; }
+html.is-over .hud { --z: 1; position: fixed; z-index: 20; --bar-x: .5; --bar-y: 0; top: calc(8px + var(--bar-y) * (100% - 16px)); left: calc(8px + var(--bar-x) * (100% - 16px)); translate: calc(var(--bar-x) * -100%) calc(var(--bar-y) * -100%); display: block; zoom: var(--z); }
+html.is-over .dock { flex-wrap: wrap; gap: 0; width: max-content; max-width: calc(100vw / var(--z) - 16px); padding: 5px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--glass); box-shadow: var(--shadow); opacity: .84; transition: opacity .15s; }
+html.is-over .hud:not(.dim):is(:hover, :focus-within, :has(.panel:not([hidden]))) .dock { opacity: 1; }
+html.is-over .hud.dim .dock { opacity: .25; transition-duration: .6s; }
+html.is-over .hud.low :is(.panel, .notices) { top: auto; bottom: calc(100% + 8px); }
+.grip { flex: none; width: 18px; height: 34px; margin-right: 4px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+.grip:hover { background: rgba(255, 255, 255, .09); color: var(--ink); }
+.grip:active { cursor: grabbing; }
+.grip svg { display: block; width: 10px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 html.is-over .color-box { margin: 0 6px; padding: 0 6px; }
 html.is-over .hint-form { width: clamp(240px, 30vw, 440px); margin-left: 6px; padding-left: 9px; border-left: 1px solid var(--line); gap: 4px; }
 html.is-over .hint-send { margin-left: 2px; }
@@ -367,7 +381,7 @@ html.is-over .chip-btn { padding: 0; }
 html.is-over .chip-btn > span { display: none; }
 html.is-over .chip-btn .i { width: 20px; height: 20px; }
 html.is-over .chip-btn.card-active::after { top: 4px; left: auto; right: 4px; }
-html.is-over .panel { position: absolute; top: calc(100% + 8px); right: 0; max-height: calc(100vh / var(--z) - 80px); border: 1px solid var(--line-strong); border-radius: 14px; background: #1d2120; box-shadow: var(--shadow); animation: panel-in .14s ease-out; }
+html.is-over .panel { position: absolute; top: calc(100% + 8px); right: 0; max-height: var(--room, calc(100vh / var(--z) - 80px)); border: 1px solid var(--line-strong); border-radius: 14px; background: #1d2120; box-shadow: var(--shadow); animation: panel-in .14s ease-out; }
 html.is-over .notices { position: absolute; top: calc(100% + 8px); }
 html.is-over .status { flex: none; }
 html.is-over .status:is(.ok, .bad) { display: none; }

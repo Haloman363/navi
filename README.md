@@ -101,6 +101,9 @@ On a controller, hold **View** and press the D-pad: up for "Got it", right for "
 for help. The game sees those presses too, so you can turn this off in Navi's settings. The fairy's colour, trail and
 sound are there as well.
 
+Helpers can pick their own drawing colours, which are kept next to the fixed ones. Over the stream, the bar of tools goes
+where you drag it by its dots, and fades after ten seconds without use.
+
 Pop-ups, the fairy and drawings each have a size. Players change it in Navi's settings, helpers under **More** in the
 drawing tools.
 

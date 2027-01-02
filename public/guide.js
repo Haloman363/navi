@@ -52,7 +52,6 @@
   var hintInput = document.getElementById('hint-input');
 
   var toolButtons = Array.prototype.slice.call(document.querySelectorAll('.tool-btn[data-tool]'));
-  var colorButtons = Array.prototype.slice.call(document.querySelectorAll('.color-btn[data-color]'));
   var btnPin = document.getElementById('btn-pin');
   var btnUndo = document.getElementById('btn-undo');
   var btnClear = document.getElementById('btn-clear');
@@ -812,15 +811,68 @@
     });
   });
 
-  colorButtons.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      color = btn.dataset.color;
-      btnColor.style.setProperty('--paint', color);
-      showColors(false);
-      colorButtons.forEach(function (b) {
-        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-      });
+  // The helper's own colours are kept on this device, next to the fixed ones.
+  var COLORS_KEY = 'navi.colors';
+  var MAX_COLORS = 8;
+  var colorPick = document.getElementById('color-pick');
+  var myColors = [];
+  try {
+    myColors = JSON.parse(localStorage.getItem(COLORS_KEY)).filter(function (c) { return /^#[0-9a-f]{6}$/.test(c); }).slice(0, MAX_COLORS);
+  } catch (_) {}
+  function setColor(next) {
+    color = next;
+    btnColor.style.setProperty('--paint', color);
+    var known = false;
+    document.querySelectorAll('.color-btn[data-color]').forEach(function (b) {
+      var on = b.dataset.color === color;
+      known = known || on;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    colorPick.classList.toggle('on', !known);
+  }
+  function paintButton(c, label) {
+    var b = document.createElement('button'), swatch = document.createElement('span');
+    b.type = 'button';
+    b.className = 'color-btn';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.style.setProperty('--paint', c);
+    swatch.className = 'swatch';
+    b.appendChild(swatch);
+    return b;
+  }
+  function renderColors() {
+    document.getElementById('my-colors').replaceChildren.apply(document.getElementById('my-colors'), myColors.map(function (c) {
+      var b = paintButton(c, 'Your colour ' + c);
+      b.dataset.color = c;
+      return b;
+    }));
+    document.getElementById('my-colors-box').hidden = !myColors.length;
+    document.getElementById('my-colors-list').replaceChildren.apply(document.getElementById('my-colors-list'), myColors.map(function (c) {
+      var b = paintButton(c, 'Remove ' + c);
+      b.addEventListener('click', function () { keepColors(myColors.filter(function (m) { return m !== c; })); });
+      return b;
+    }));
+    setColor(color);
+  }
+  function keepColors(next) {
+    myColors = next;
+    try { localStorage.setItem(COLORS_KEY, JSON.stringify(myColors)); } catch (_) {}
+    renderColors();
+  }
+  document.getElementById('colors').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-color]');
+    if (!btn) return;
+    setColor(btn.dataset.color);
+    showColors(false);
+  });
+  colorPick.addEventListener('input', function () { setColor(colorPick.value); });
+  colorPick.addEventListener('change', function () {
+    var c = colorPick.value;
+    setColor(c);
+    if (document.querySelector('#colors [data-color="' + c + '"]')) return;
+    if (myColors.length >= MAX_COLORS) toast('You can keep ' + MAX_COLORS + ' colours. Remove one under More to save this one.');
+    else keepColors(myColors.concat(c));
   });
 
   // On a phone the colours are behind one button.
@@ -830,6 +882,7 @@
     colorGroup.classList.toggle('open', on);
     btnColor.setAttribute('aria-expanded', on ? 'true' : 'false');
   }
+  renderColors();
   btnColor.addEventListener('click', function () { showColors(!colorGroup.classList.contains('open')); });
   document.addEventListener('pointerdown', function (ev) {
     if (!btnColor.parentElement.contains(ev.target)) showColors(false);
@@ -865,6 +918,72 @@
     if (conn) conn.send({ t: 'clear' });
     renderStrokes(performance.now());
   });
+
+  // Over the game, the bar goes where the helper drags it, and fades while nobody uses it.
+  if (isOver) {
+    var BAR_KEY = 'navi.bar';
+    var DIM_MS = 10000;
+    var hud = document.getElementById('hud');
+    var bar = document.querySelector('.dock');
+    var grip = document.getElementById('btn-grip');
+    var barAt = [0.5, 0]; // parts of the room that is left over, so it never ends up outside the window
+    try {
+      var savedBar = JSON.parse(localStorage.getItem(BAR_KEY));
+      if (Array.isArray(savedBar) && savedBar.length === 2 && savedBar.every(function (n) { return n >= 0 && n <= 1; })) barAt = savedBar;
+    } catch (_) {}
+    var placeBar = function () {
+      hud.style.setProperty('--bar-x', barAt[0]);
+      hud.style.setProperty('--bar-y', barAt[1]);
+      var r = bar.getBoundingClientRect();
+      var above = r.top, below = window.innerHeight - r.bottom;
+      hud.classList.toggle('low', above > below);
+      hud.style.setProperty('--room', Math.max(above, below) / (parseFloat(getComputedStyle(hud).zoom) || 1) - 16 + 'px');
+      if (tool === 'control') tellParts();
+    };
+    var moveBar = function (x, y, done) {
+      barAt = [round4(Math.max(0, Math.min(1, x))), round4(Math.max(0, Math.min(1, y)))];
+      placeBar();
+      if (done) try { localStorage.setItem(BAR_KEY, JSON.stringify(barAt)); } catch (_) {}
+    };
+    var grab = null;
+    grip.hidden = false;
+    grip.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0) return;
+      grip.setPointerCapture(ev.pointerId);
+      grab = { x: ev.clientX, y: ev.clientY, at: barAt };
+    });
+    grip.addEventListener('pointermove', function (ev) {
+      if (!grab || !grip.hasPointerCapture(ev.pointerId)) return;
+      var r = bar.getBoundingClientRect();
+      moveBar(grab.at[0] + (ev.clientX - grab.x) / Math.max(1, window.innerWidth - r.width - 16),
+        grab.at[1] + (ev.clientY - grab.y) / Math.max(1, window.innerHeight - r.height - 16));
+    });
+    var letGo = function () { if (grab) moveBar(barAt[0], barAt[1], true); grab = null; };
+    grip.addEventListener('pointerup', letGo);
+    grip.addEventListener('pointercancel', letGo);
+    grip.addEventListener('dblclick', function () { moveBar(0.5, 0, true); });
+    grip.addEventListener('keydown', function (ev) {
+      var step = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[ev.key];
+      if (!step) return;
+      ev.preventDefault();
+      moveBar(barAt[0] + step[0], barAt[1] + step[1], true);
+    });
+    window.addEventListener('resize', placeBar);
+    new ResizeObserver(placeBar).observe(bar);
+
+    var dimTimer = 0;
+    var wake = function () {
+      clearTimeout(dimTimer);
+      hud.classList.remove('dim');
+      dimTimer = setTimeout(function () {
+        // Not under the pointer, with a panel open, or in the middle of a hint.
+        if (grab || bar.matches(':hover') || hintInput.value || panels.some(function (p) { return !p[1].hidden; })) wake();
+        else hud.classList.add('dim');
+      }, DIM_MS);
+    };
+    ['pointerenter', 'pointermove', 'pointerdown', 'pointerleave', 'keydown', 'focusin'].forEach(function (name) { hud.addEventListener(name, wake); });
+    wake();
+  }
 
   // Right-click opens the tools in a ring around the pointer.
   var ring = document.getElementById('ring');

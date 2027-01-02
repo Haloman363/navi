@@ -77,6 +77,7 @@
     <!-- Over the stream this is the one floating bar with its popovers. Elsewhere it has no box of its own. -->
     <div id="hud" class="hud">
       <footer class="dock" aria-label="Drawing tools and hints">
+        <button id="btn-grip" type="button" class="grip" aria-label="Move this bar" title="Drag to move this bar. Double-click to put it back." hidden><svg viewBox="0 0 10 24" aria-hidden="true"><path d="M3 7h.01M7 7h.01M3 12h.01M7 12h.01M3 17h.01M7 17h.01"/></svg></button>
         <div class="toolbar">
           <div class="tool-group" role="group" aria-label="Drawing tools">
             <button id="btn-control" data-tool="control" type="button" class="tool-btn" aria-pressed="false" aria-label="Control" title="Control: use their PC with your own mouse and keyboard" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-control"/></svg><span>Control</span></button>
@@ -94,6 +95,8 @@
               <button type="button" class="color-btn color-blue" data-color="#5fd6ff" aria-pressed="false" aria-label="Blue" title="Blue"><span class="swatch"></span></button>
               <button type="button" class="color-btn color-rose" data-color="#ff7a6b" aria-pressed="false" aria-label="Coral" title="Coral"><span class="swatch"></span></button>
               <button type="button" class="color-btn color-white" data-color="#ffffff" aria-pressed="false" aria-label="White" title="White"><span class="swatch"></span></button>
+              <span id="my-colors"></span>
+              <input id="color-pick" class="color-btn color-pick" type="color" value="#b06cff" aria-label="Pick your own colour" title="Your own colour: it is saved next to the others">
             </div>
           </div>
           <div class="tool-group" role="group" aria-label="Marks">
@@ -273,6 +276,10 @@
               <option value="rose">Rose</option><option value="green">Green</option><option value="violet">Violet</option>
             </select></label>
             <p id="helpers" class="hint-text"></p>
+            <div id="my-colors-box" hidden>
+              <p class="hint-text">Your drawing colours. Press one to remove it.</p>
+              <div id="my-colors-list" class="inline"></div>
+            </div>
           </div>
 
           <div class="group">
